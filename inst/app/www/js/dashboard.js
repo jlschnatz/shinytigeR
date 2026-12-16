@@ -129,9 +129,10 @@ document.addEventListener('click', function (e) {
 })();
 
 // AI feedback card (ai_feedback_card.R). Buttons carry data-ai-action,
-// data-input (the namespaced input id) and data-id: the rating's thumbs,
-// "Ändern", "Aufgaben dazu üben" and "Melden" under a recommendation (its choice and comment are
-// read here and sent in one event).
+// data-input (the namespaced input id) and data-id: the rating's thumbs and
+// "Absenden", "Aufgaben dazu üben" and "Melden" under a recommendation
+// (for "Absenden" and "Melden" the form's choices and comment are read here
+// and sent in one event).
 document.addEventListener('click', function (e) {
   var btn = e.target.closest('[data-ai-action]');
   if (!btn || !window.Shiny) return;
@@ -142,6 +143,15 @@ document.addEventListener('click', function (e) {
   }
   if (action === 'practice') {
     value.pos = parseInt(btn.getAttribute('data-pos'), 10);
+  }
+  if (action === 'rate-submit') {
+    var rform = btn.closest('.ai-fb-rate-form');
+    value.reasons = Array.prototype.map.call(
+      rform.querySelectorAll('input[type=checkbox]:checked'),
+      function (el) { return el.value; }
+    );
+    var rtext = rform.querySelector('textarea');
+    value.comment = rtext ? rtext.value : '';
   }
   if (action === 'report-send') {
     var form = btn.closest('.ai-fb-form');

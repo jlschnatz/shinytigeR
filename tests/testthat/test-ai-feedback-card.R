@@ -103,7 +103,7 @@ test_that("the rating starts with the two thumbs, no form", {
 
 test_that("after a thumbs-down the form shows the negative reasons, ticks and the comment", {
   rating <- list(helpful = 0L, reasons = "unclear", comment = "Zu <b>vage</b>.")
-  html <- card_html(feedback = fake_feedback(), rating = rating, rate_open = TRUE)
+  html <- card_html(feedback = fake_feedback(), rating = rating)
   expect_match(html, "ai-fb-rate-form", fixed = TRUE)
   for (label in AI_REASONS_NEGATIVE) expect_match(html, label, fixed = TRUE)
   expect_no_match(html, AI_REASONS_POSITIVE[["clear"]], fixed = TRUE)
@@ -111,33 +111,28 @@ test_that("after a thumbs-down the form shows the negative reasons, ticks and th
   expect_match(html, "Zu &lt;b&gt;vage&lt;/b&gt;.", fixed = TRUE)
   expect_match(html, sprintf('maxlength="%d"', AI_COMMENT_MAX_CHARS), fixed = TRUE)
   expect_match(html, "Dein Kommentar wird gespeichert", fixed = TRUE)
-  # saves itself: no Senden button, the inputs for ticks and comment instead
-  expect_no_match(html, "Senden", fixed = TRUE)
+  expect_match(html, ">Kommentar</label>", fixed = TRUE)
+  # saves itself as it changes, and "Absenden" makes it final
   expect_match(html, 'data-reasons-input="dash-ai_rate_reasons" data-comment-input="dash-ai_rate_comment"', fixed = TRUE)
   expect_match(html, "automatisch gespeichert", fixed = TRUE)
-  expect_match(html, 'data-ai-action="rate-close" data-input="dash-ai_rate_close"', fixed = TRUE)
+  expect_match(html, 'data-ai-action="rate-submit" data-input="dash-ai_rate_submit" data-id="12"', fixed = TRUE)
+  expect_match(html, ">Absenden</button>", fixed = TRUE)
+  expect_no_match(html, "Einklappen", fixed = TRUE)
   expect_match(html, 'aria-pressed="true"', fixed = TRUE)
 })
 
 test_that("after a thumbs-up the form shows the positive reasons", {
-  html <- card_html(feedback = fake_feedback(), rating = list(helpful = 1L, reasons = character(0), comment = NA), rate_open = TRUE)
+  html <- card_html(feedback = fake_feedback(), rating = list(helpful = 1L, reasons = character(0), comment = NA))
   for (label in AI_REASONS_POSITIVE) expect_match(html, label, fixed = TRUE)
   expect_no_match(html, AI_REASONS_NEGATIVE[["demotivating"]], fixed = TRUE)
 })
 
-test_that("coming back later (form closed): a thank-you and Ändern", {
-  html <- card_html(feedback = fake_feedback(), rating = list(helpful = 1L, reasons = character(0), comment = NA), rate_open = FALSE)
-  expect_match(html, "Danke für deine Rückmeldung!", fixed = TRUE)
-  expect_match(html, 'data-ai-action="rate-edit"', fixed = TRUE)
-  expect_no_match(html, "ai-fb-rate-form", fixed = TRUE)
-})
-
-test_that("a rating from an earlier session is final: thumb shown, nothing to click", {
+test_that("a final rating (sent, or from an earlier session): thumb shown, nothing to click", {
   rating <- list(helpful = 0L, reasons = "demotivating", comment = "x")
-  html <- card_html(feedback = fake_feedback(), rating = rating, rate_locked = TRUE, rate_open = TRUE)
+  html <- card_html(feedback = fake_feedback(), rating = rating, rate_locked = TRUE)
   expect_match(html, "ai-fb-rate is-locked", fixed = TRUE)
   expect_match(html, "Danke für deine Rückmeldung!", fixed = TRUE)
-  expect_no_match(html, "data-ai-action=\"rate", fixed = TRUE) # no rate, rate-edit, rate-close
+  expect_no_match(html, "data-ai-action=\"rate", fixed = TRUE) # no rate, no rate-submit
   expect_no_match(html, "Ändern", fixed = TRUE)
   expect_no_match(html, "ai-fb-rate-form", fixed = TRUE)
   expect_equal(lengths(regmatches(html, gregexpr("disabled", html))), 2L)
@@ -239,7 +234,7 @@ test_that("dashboard: the button creates a feedback in the background and shows 
   })
 })
 
-test_that("dashboard: the thumb, each tick, the comment and Problem melden are saved", {
+test_that("dashboard: the thumb, each tick, the comment and Problem melden are saved, Absenden makes it final", {
   dir <- local_ai_dir(cfg = list(enabled = TRUE, models = "m1"))
   local_ability(dir)
   mock_models(list(m1 = function(req) fake_answer(req)))
@@ -252,7 +247,6 @@ test_that("dashboard: the thumb, each tick, the comment and Problem melden are s
 
     session$setInputs(ai_rate = list(id = id, helpful = 0L, t = 1))
     expect_equal(ai_rating()$helpful, 0L)
-    expect_true(ai_rate_open())
     expect_match(as.character(output$ai_feedback$html), "ai-fb-rate-form", fixed = TRUE)
 
     # ticks and comment are saved one by one, each keeping the other, and
@@ -265,7 +259,7 @@ test_that("dashboard: the thumb, each tick, the comment and Problem melden are s
     expect_setequal(ai_rating()$reasons, c("unclear", "demotivating"))
     expect_equal(ai_rating()$comment, "Zu vage.")
     expect_equal(ai_rating_version(), version)
-    expect_true(ai_rate_open()) # stays open, nothing to send
+    expect_match(as.character(output$ai_feedback$html), "ai-fb-rate-form", fixed = TRUE) # still open
     # all ticks cleared: an empty list from the browser
     session$setInputs(ai_rate_reasons = list(id = id, reasons = list(), t = 5))
     expect_length(ai_rating()$reasons, 0L)
@@ -275,14 +269,20 @@ test_that("dashboard: the thumb, each tick, the comment and Problem melden are s
     session$flushReact()
     expect_match(as.character(output$ai_feedback$html), "Zu vage.", fixed = TRUE)
 
-    # Einklappen folds the form to the thank-you, Ändern opens it again
-    session$setInputs(ai_rate_close = list(id = id, t = 7))
-    expect_false(ai_rate_open())
+    # "Absenden" saves what it carries (the comment's own save may not have
+    # gone out yet) and makes the rating final at once
+    session$setInputs(ai_rate_submit = list(id = id, reasons = list("tone_inappropriate"), comment = "Zu vage, und zu kühl.", t = 7))
+    expect_equal(ai_get_rating("u", id), list(helpful = 0L, reasons = "tone_inappropriate", comment = "Zu vage, und zu kühl."))
     html <- as.character(output$ai_feedback$html)
+    expect_match(html, "ai-fb-rate is-locked", fixed = TRUE)
     expect_match(html, "Danke für deine Rückmeldung!", fixed = TRUE)
     expect_no_match(html, "ai-fb-rate-form", fixed = TRUE)
-    session$setInputs(ai_rate_edit = list(id = id, t = 8))
-    expect_match(as.character(output$ai_feedback$html), "Zu vage.", fixed = TRUE)
+    # after that, whatever the browser sends, nothing changes
+    session$setInputs(ai_rate = list(id = id, helpful = 1L, t = 8))
+    session$setInputs(ai_rate_reasons = list(id = id, reasons = list("unclear"), t = 9))
+    session$setInputs(ai_rate_comment = list(id = id, comment = "geändert", t = 10))
+    session$setInputs(ai_rate_submit = list(id = id, reasons = list(), comment = "", t = 11))
+    expect_equal(ai_get_rating("u", id), list(helpful = 0L, reasons = "tone_inappropriate", comment = "Zu vage, und zu kühl."))
 
     session$setInputs(ai_report = list(id = id, pos = 2L, reasons = list("link_broken"), comment = "", t = 6))
     expect_equal(ai_reported(), 2L)
@@ -303,8 +303,7 @@ test_that("dashboard: a rating from an earlier session is final, the browser can
     expect_no_match(html, "Ändern", fixed = TRUE)
     # (fb_id, not id: inside testServer, `id` is the module id)
     # whatever the browser sends, nothing changes
-    session$setInputs(ai_rate_edit = list(id = fb_id, t = 1))
-    expect_false(ai_rate_open())
+    session$setInputs(ai_rate_submit = list(id = fb_id, reasons = list("unclear"), comment = "neu", t = 1))
     session$setInputs(ai_rate = list(id = fb_id, helpful = 0L, t = 2))
     session$setInputs(ai_rate_reasons = list(id = fb_id, reasons = list("demotivating"), t = 3))
     session$setInputs(ai_rate_comment = list(id = fb_id, comment = "geändert", t = 4))

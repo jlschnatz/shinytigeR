@@ -9,16 +9,15 @@
 #   cfg       ai_config() (for the model's label)
 #   flash     list(type = "warning"/"info", text) from the last click, or NULL
 #   rating    ai_get_rating() for the shown feedback, or NULL
-#   rate_open TRUE while the rating form is open (after a thumb or "Ändern")
-#   rate_locked TRUE if the rating was given in an earlier session: it's final
-#             then (the chosen thumb shown, nothing clickable)
+#   rate_locked TRUE once the rating is final: sent with "Absenden", or given
+#             in an earlier session (the chosen thumb shown, nothing clickable)
 #   estimate_newer TRUE if the saved estimate is newer than the one the
 #             feedback is based on (said in the footer)
 #   will_refresh TRUE if "Feedback erstellen" updates the estimate first
 #   reported  positions of the recommendations reported (ai_reported_positions())
 #
-# The rating's buttons carry data-ai-action (ai_rate, ai_rate_edit,
-# ai_report); its form saves itself (www/js/dashboard.js): each tick at once
+# The rating's buttons carry data-ai-action (ai_rate, ai_rate_submit,
+# ai_report); its form also saves itself (www/js/dashboard.js): each tick at once
 # (ai_rate_reasons), the comment shortly after typing stops and on leaving
 # the field (ai_rate_comment). Those saves don't re-render the card.
 #
@@ -55,7 +54,7 @@ ai_feedback_card <- function(view, ns = identity) {
   } else {
     tagList(
       ai_feedback_body(fb, ns, reported = if (running) NULL else view$reported, report = !running),
-      if (!running) ai_rating_block(fb$id_feedback, view$rating, isTRUE(view$rate_open), ns, locked = isTRUE(view$rate_locked))
+      if (!running) ai_rating_block(fb$id_feedback, view$rating, ns, locked = isTRUE(view$rate_locked))
     )
   }
 
@@ -254,12 +253,11 @@ ai_comment_field <- function(id, value, label) {
 
 # "War dieses Feedback hilfreich?" The thumb is saved on its click
 # (input$ai_rate); then the form opens with the reasons for that thumb and
-# the comment, both saved as they change, so nobody can forget to send them.
-# "Einklappen" (input$ai_rate_close) folds it to a thank-you with "Ändern"
-# (input$ai_rate_edit), which opens it again. Only within the session it was
-# given in: coming back later, the rating is final (`locked`), a thank-you
-# with the chosen thumb, nothing to click.
-ai_rating_block <- function(id_feedback, rating, open, ns = identity, locked = FALSE) {
+# the comment, both saved as they change, so nothing is lost if the student
+# leaves without sending. "Absenden" (input$ai_rate_submit) makes the rating
+# final at once; otherwise it becomes final when the session ends. A final
+# rating (`locked`) is a thank-you with the chosen thumb, nothing to click.
+ai_rating_block <- function(id_feedback, rating, ns = identity, locked = FALSE) {
   id_feedback <- as.integer(id_feedback)
   helpful <- if (is.null(rating)) NA_integer_ else rating$helpful
   locked <- locked && !is.null(rating)
@@ -296,21 +294,6 @@ ai_rating_block <- function(id_feedback, rating, open, ns = identity, locked = F
       tags$p(class = "ai-fb-thanks", "Danke für deine Rückmeldung!")
     ))
   }
-  if (!open) {
-    return(div(
-      class = "ai-fb-rate",
-      question,
-      tags$p(
-        class = "ai-fb-thanks",
-        "Danke für deine Rückmeldung! ",
-        tags$button(
-          type = "button", class = "btn btn-link btn-sm p-0 align-baseline ai-fb-edit",
-          `data-ai-action` = "rate-edit", `data-input` = ns("ai_rate_edit"), `data-id` = id_feedback,
-          "Ändern"
-        )
-      )
-    ))
-  }
   reasons <- if (identical(helpful, 1L)) AI_REASONS_POSITIVE else AI_REASONS_NEGATIVE
   prefix <- sprintf("%s-%d", ns("ai_rate_r"), id_feedback)
   div(
@@ -336,19 +319,18 @@ ai_rating_block <- function(id_feedback, rating, open, ns = identity, locked = F
           tags$label(class = "form-check-label", `for` = id, reasons[[k]])
         )
       }),
-      ai_comment_field(paste0(prefix, "-c"), rating$comment, "Kommentar (optional)"),
+      ai_comment_field(paste0(prefix, "-c"), rating$comment, "Kommentar"),
       div(
         class = "ai-fb-form-end",
         tags$p(
           class = "ai-fb-autosave",
-          "Deine Auswahl und dein Kommentar werden automatisch gespeichert.",
+          "Deine Auswahl und dein Kommentar werden automatisch gespeichert. Nach dem Absenden kannst du sie nicht mehr ändern.",
           tags$span(class = "ai-fb-saved", `aria-live` = "polite")
         ),
         tags$button(
-          type = "button", class = "btn btn-link btn-sm p-0 ai-fb-fold",
-          `data-ai-action` = "rate-close", `data-input` = ns("ai_rate_close"), `data-id` = id_feedback,
-          bsicons::bs_icon("chevron-up"),
-          "Einklappen"
+          type = "button", class = "btn btn-sm btn-primary ai-fb-submit",
+          `data-ai-action` = "rate-submit", `data-input` = ns("ai_rate_submit"), `data-id` = id_feedback,
+          "Absenden"
         )
       )
     )

@@ -757,18 +757,17 @@ mod_dashboard_server <- function(id, data_item, credentials, write_trigger, abil
     })
 
     # The rating of the shown feedback (R/ai_feedback.R): saved on the
-    # thumb's click, then the form opens (ai_rate_open, for this session) and
-    # saves its ticks and comment as they change; "Problem melden" per
+    # thumb's click, then the form opens and saves its ticks and comment as
+    # they change, until "Absenden" makes it final; "Problem melden" per
     # recommendation. Those form saves deliberately don't bump
     # ai_rating_version: re-rendering the card would wipe a comment being
     # typed. So the card reads the rating fresh from the database whenever it
     # does render (ai_rating() is a plain function, not a cached reactive).
     ai_rating_version <- reactiveVal(0L)
-    ai_rate_open <- reactiveVal(FALSE)
-    # Feedbacks rated in this session: only these ratings can still change.
-    # A rating from an earlier session is final (a rating belongs to that
-    # one look at the feedback); the observers below refuse changes to it,
-    # whatever the browser sends.
+    # Feedbacks rated in this session and not sent yet: only these ratings
+    # can still change. A sent rating, or one from an earlier session, is
+    # final (a rating belongs to that one look at the feedback); the
+    # observers below refuse changes to it, whatever the browser sends.
     ai_rated_here <- reactiveVal(integer(0))
     ai_may_rate <- function(id) {
       id <- as_int1(id)
@@ -790,7 +789,6 @@ mod_dashboard_server <- function(id, data_item, credentials, write_trigger, abil
       }
       if (ai_save_rating(ai_user(), id, input$ai_rate$helpful)) {
         ai_rated_here(union(ai_rated_here(), id))
-        ai_rate_open(TRUE)
         ai_rating_version(ai_rating_version() + 1L)
       }
     })
@@ -808,12 +806,21 @@ mod_dashboard_server <- function(id, data_item, credentials, write_trigger, abil
     observeEvent(input$ai_rate_comment, {
       ai_save_rating_part(input$ai_rate_comment, comment = input$ai_rate_comment$comment)
     })
-    observeEvent(input$ai_rate_edit, {
-      if (as_int1(input$ai_rate_edit$id) %in% ai_rated_here()) ai_rate_open(TRUE)
+    # "Absenden": the click also carries the ticks and the comment (in case
+    # the comment's own save hasn't gone out yet), then the rating is final
+    observeEvent(input$ai_rate_submit, {
+      v <- input$ai_rate_submit
+      id <- as_int1(v$id)
+      if (!id %in% ai_rated_here()) {
+        return()
+      }
+      parts <- list()
+      if (!is.null(v$reasons)) parts$reasons <- as.character(unlist(v$reasons))
+      if (!is.null(v$comment)) parts$comment <- v$comment
+      do.call(ai_save_rating_part, c(list(v), parts))
+      ai_rated_here(setdiff(ai_rated_here(), id))
+      ai_rating_version(ai_rating_version() + 1L)
     })
-    # everything is saved already (the comment on leaving its field, which
-    # happens before this click arrives), so folding can re-render
-    observeEvent(input$ai_rate_close, ai_rate_open(FALSE))
     observeEvent(input$ai_report, {
       v <- input$ai_report
       if (ai_save_report(ai_user(), v$id, v$pos, reason = v$reasons, comment = v$comment)) {
@@ -863,7 +870,6 @@ mod_dashboard_server <- function(id, data_item, credentials, write_trigger, abil
       if (status == "success") {
         res <- ai_task$result()
         ai_flash(if (!isTRUE(res$ok)) list(type = "warning", text = res$notice))
-        if (isTRUE(res$ok)) ai_rate_open(FALSE)
         ai_version(ai_version() + 1L)
       } else if (status == "error") {
         msg <- tryCatch({
@@ -899,7 +905,6 @@ mod_dashboard_server <- function(id, data_item, credentials, write_trigger, abil
             ai_rating_version()
             ai_rating()
           },
-          rate_open = ai_rate_open(),
           rate_locked = {
             fb <- if (!off) ai_latest()
             !is.null(fb) && !fb$id_feedback %in% ai_rated_here()
