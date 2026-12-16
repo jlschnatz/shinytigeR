@@ -29,8 +29,8 @@ shinyapps/
     ├── ai_config.json      AI feedback: on/off, models, cooldown (read on every request)
     ├── ai_system_prompt.txt AI feedback: the system prompt (not in the repo)
     ├── ai_lookup.csv       AI feedback: the source list (dev/export_ai_lookup.R)
-    ├── db_feedback.sqlite  AI feedback: created by the app on first use
-    ├── db_item_feedback.sqlite problems reported on single items: created by the app on first use
+    ├── db_ai_feedback.sqlite    AI feedback: created by the app on first use
+    ├── db_item_feedback.sqlite  problems reported on single items: created by the app on first use
     └── img_item/           the item images (since Nov 2026, before: in the package)
 ```
 
@@ -139,7 +139,7 @@ Then, in a separate local folder:
     admin (question 5). Only if that's not possible: `llm_key.txt` (first
     line) in the DB folder, readable only by uid 1002, and left out of every
     download/backup of the folder.
-  - `db_feedback.sqlite` is created by the app; don't upload one.
+  - `db_ai_feedback.sqlite` is created by the app; don't upload one.
 - `db_item_feedback.sqlite` (problems students report on single items) is
   created by the app too; don't upload one. Read it with
   `rv run dev/item_feedback_report.R <downloaded folder>`.
@@ -288,7 +288,7 @@ docker exec <name> sh -c 'id; echo $TZ $HOME; ls -la /opt/shinyapp'
 | `Could not find an R version matching 4.6` | corrupted base image (see disk-full note above); remove it and rebuild |
 | Practice view shows no answer options, "Antwort prüfen" never enables | `db_item.sqlite` in an old format (`answer_mode` missing): build the pool again with `make` in `item_database/`, check with `check_deploy_dbs.R` |
 | "Persönliches Feedback" says "zurzeit nicht verfügbar" | `ai_config.json` missing, unreadable or `"enabled": false`, or no key (`TIGER_LLM_KEY` unset and no `llm_key.txt`) |
-| "Persönliches Feedback" says "gerade nicht verfügbar" | every model failed: look at the `api_call` table in `db_feedback.sqlite` (`outcome`, `message`). All `connection`: the container can't reach the API (question 5); `unavailable` with 401: wrong key; 404: the model was removed from the API, change `models` in `ai_config.json` |
+| "Persönliches Feedback" says "gerade nicht verfügbar" | every model failed: look at the `api_call` table in `db_ai_feedback.sqlite` (`outcome`, `message`). All `connection`: the container can't reach the API (question 5); `unavailable` with 401: wrong key; 404: the model was removed from the API, change `models` in `ai_config.json` |
 | Registration says "derzeit nicht verfügbar" | no semester code: `reg_code.txt` missing/empty and `TIGER_REG_CODE` unset |
 | Old student sees an empty dashboard | shouldn't happen any more (`db_get_userdata()` handles old tables without `skipped`); check that the build includes that fix |
 | Phone shows the laptop layout, scaled down | opened via `/app/shinytigeR`: ShinyProxy's wrapper page has no viewport tag. Use `/app_direct/shinytigeR/` (see "Which URL to hand out"), admin question 6 |

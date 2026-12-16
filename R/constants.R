@@ -141,7 +141,7 @@ ITEM_REPORT_MAX_CHARS <- 500L
 # request; missing or broken = feature off), the source list (AI_LOOKUP_FILE,
 # not in the package because the repo is public) and the API key
 # (TIGER_LLM_KEY, else AI_KEY_FILE, via read_secret()).
-DB_FEEDBACK <- function() file.path(.db_dir(), "db_feedback.sqlite")
+DB_AI_FEEDBACK <- function() file.path(.db_dir(), "db_ai_feedback.sqlite")
 AI_CONFIG_FILE <- "ai_config.json"
 AI_LOOKUP_FILE <- "ai_lookup.csv"
 AI_KEY_ENV <- "TIGER_LLM_KEY"
@@ -215,9 +215,9 @@ AI_RATE_LIMIT_WAIT_S <- 5
 AI_BLOCK_MINUTES <- 10
 AI_BLOCKING_ERRORS <- c("timeout", "connection", "unavailable")
 
-# Students' rating of a feedback (db_feedback.sqlite: rating, rating_reason,
-# recommendation_report). The database stores the codes (names), so the
-# German labels can change without breaking analyses. No "Sonstiges": anything
+# Students' rating of a feedback (db_ai_feedback.sqlite: rating,
+# rating_reason, recommendation_report). The database stores the codes
+# (names), so the German labels can change without breaking analyses. No "Sonstiges": anything
 # else goes in the comment. Broken links are reported per recommendation
 # (AI_REPORT_REASONS), not here.
 AI_REASONS_NEGATIVE <- c(

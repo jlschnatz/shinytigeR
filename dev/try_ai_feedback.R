@@ -12,7 +12,7 @@
 # ai_config.json (copy dev/ai_config.example.json), ai_system_prompt.txt
 # (kept outside the repo), ai_lookup.csv (dev/export_ai_lookup.R) and the key
 # (TIGER_LLM_KEY or llm_key.txt).
-# The feedback is saved to db_feedback.sqlite like a real one.
+# The feedback is saved to db_ai_feedback.sqlite like a real one.
 
 args <- commandArgs(trailingOnly = TRUE)
 force <- "--force" %in% args

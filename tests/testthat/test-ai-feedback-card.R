@@ -378,7 +378,7 @@ test_that("dashboard: with the feature off the card shows only the notice", {
     expect_equal(ai_status()$state, "off")
     html <- as.character(output$ai_feedback$html)
     expect_match(html, "zurzeit nicht verfügbar", fixed = TRUE)
-    expect_false(file.exists(file.path(dir, "db_feedback.sqlite"))) # not even created
+    expect_false(file.exists(file.path(dir, "db_ai_feedback.sqlite"))) # not even created
   })
 })
 

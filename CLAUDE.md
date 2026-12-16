@@ -127,7 +127,7 @@ app_v3/
 │   ├── mod_dashboard.R    # module: progress dashboard
 │   ├── mod_faq.R          # module: FAQ tab (static UI: contact line, questions from faq.R)
 │   ├── faq.R              # FAQ entries as data: faq_entries(), FAQ_TOPICS, faq_section()
-│   ├── ai_feedback.R      # AI feedback ("Persönliches Feedback"): config, prompt, async model calls, db_feedback.sqlite
+│   ├── ai_feedback.R      # AI feedback ("Persönliches Feedback"): config, prompt, async model calls, db_ai_feedback.sqlite
 │   ├── ai_feedback_card.R # the dashboard's "Persönliches Feedback" card (pure function of a view; server part in mod_dashboard.R)
 │   ├── item_report.R      # "Problem melden" in practice: the form, db_item_feedback.sqlite
 │   ├── exam_literature.R  # dashboard: "Zum Nacharbeiten" (exam literature for the weakest area), rank_weak_areas()
@@ -139,7 +139,7 @@ app_v3/
 │   ├── seed_db.R                 # creates db_credentials.sqlite + empty db_user.sqlite; copies db_item_sample.sqlite in if db_item.sqlite is missing
 │   ├── export_ai_lookup.R        # AI feedback's source list: Excel -> ai_lookup.csv in the DB folder (needs readxl, plain Rscript)
 │   ├── try_ai_feedback.R         # generates AI feedback for a local user and prints it with the API calls' metadata
-│   ├── ai_feedback_report.R      # read-only report on db_feedback.sqlite: ratings per model/prompt, API errors, reasons, comments, sources to check
+│   ├── ai_feedback_report.R      # read-only report on db_ai_feedback.sqlite: ratings per model/prompt, API errors, reasons, comments, sources to check
 │   ├── item_feedback_report.R    # read-only report on db_item_feedback.sqlite: items reported most, reasons, comments
 │   ├── ai_config.example.json    # template for ai_config.json in the DB folder
 │   ├── check_deploy_dbs.R        # read-only check of a DB folder before upload (current format? sample items? images? files present?)
@@ -189,8 +189,8 @@ app/
     ├── db_ability.sqlite      # persisted per-user ability (theta) snapshots
     ├── db_credentials.sqlite  # hashed passwords
     ├── reg_code.txt           # semester code (optional locally)
-    ├── db_feedback.sqlite     # AI feedback: feedbacks, every API call, ratings (created on first use)
-    ├── db_item_feedback.sqlite # problems students reported on single items (created on first use)
+    ├── db_ai_feedback.sqlite    # AI feedback: feedbacks, every API call, ratings (created on first use; db_feedback.sqlite until Dec 2026)
+    ├── db_item_feedback.sqlite  # problems students reported on single items (created on first use)
     ├── ai_config.json         # AI feedback: on/off, models, cooldown, daily limit (optional; missing = off)
     ├── ai_system_prompt.txt   # AI feedback: the system prompt (German; not in the repo, it's public). Missing = feature off
     ├── ai_lookup.csv          # AI feedback: source list (dev/export_ai_lookup.R; not in the repo, it's public)
@@ -297,7 +297,7 @@ Single source of truth for:
 | `CONTACT_EMAIL` | `character` | Shown in error messages (e.g. registration unavailable) and on the home panel |
 | `REG_USERNAME_PATTERN` / `REG_PW_MIN_LENGTH` / `REG_MAX_ATTEMPTS` / `REG_ATTEMPT_DELAY_S` | validation constants | Used by `mod_register.R` — see that section below |
 | `REG_CODE_FILE` | `character` | `"reg_code.txt"`: semester-code file in the DB folder, used when `TIGER_REG_CODE` isn't set (`read_secret()`) |
-| `AI_*`, `DB_FEEDBACK()` | various | AI feedback, see `R/ai_feedback.R` below: file names in the DB folder (`AI_CONFIG_FILE`, `AI_LOOKUP_FILE`, `AI_KEY_FILE`, env var `AI_KEY_ENV` = `TIGER_LLM_KEY`), `AI_CONFIG_DEFAULTS`, focus topics/sources per topic, `AI_EVIDENCE_WORDS`, `AI_LOOKUP_COLUMNS` (area → source-list column), format rules, rate-limit/blocking rules; the rating's reason codes (`AI_REASONS_NEGATIVE`, `AI_REASONS_POSITIVE`, `AI_REPORT_REASONS`: names are stored, labels shown) and `AI_COMMENT_MAX_CHARS` (500) |
+| `AI_*`, `DB_AI_FEEDBACK()` | various | AI feedback, see `R/ai_feedback.R` below: file names in the DB folder (`AI_CONFIG_FILE`, `AI_LOOKUP_FILE`, `AI_KEY_FILE`, env var `AI_KEY_ENV` = `TIGER_LLM_KEY`), `AI_CONFIG_DEFAULTS`, focus topics/sources per topic, `AI_EVIDENCE_WORDS`, `AI_LOOKUP_COLUMNS` (area → source-list column), format rules, rate-limit/blocking rules; the rating's reason codes (`AI_REASONS_NEGATIVE`, `AI_REASONS_POSITIVE`, `AI_REPORT_REASONS`: names are stored, labels shown) and `AI_COMMENT_MAX_CHARS` (500) |
 
 > **Important:** `ITEM_TYPE_LABELS` values (`"content"`, `"coding"`) must exactly match the `type_item` column in `db_item.sqlite`. If item types change in the DB, update this constant.
 
@@ -536,7 +536,7 @@ Snapshots saved before `se` was stored fall back to item-count dots (`evidence_l
 **"Persönliches Feedback" card** (top right, next to "Dein Lernstand"): `output$ai_feedback`, its **own output** (a `uiOutput` placed in `dash_content`, so it isn't rebuilt from scratch with every answer), rendered by `ai_feedback_card(view, ns)` in `R/ai_feedback_card.R`, a pure function of a view list (`state`/`notice` from `ai_feedback_status()`, `running`, `feedback` from `ai_latest_feedback()`, `cfg`, `flash`). The backend is `R/ai_feedback.R` (see above). Server part in `mod_dashboard_server()`: `ai_task` (`ExtendedTask` around `ai_feedback_run()`, async), `ai_status()` (re-checked every minute during the cooldown), `ai_latest()`, `ai_version` (bumped after a run), `ai_flash` (the last click's warning, e.g. no model answered). Buttons are plain `<button>`/`<a>` with `Shiny.setInputValue` (`ai_create`, `ai_link`), not `actionButton`s. What it shows:
 
 - **Always the "KI-generiert" badge** (legally required), and in the footer which model wrote it and when (`model_labels`), a note when a fallback model wrote it, "KI kann Fehler machen".
-- **Feature off:** only the notice, no old feedback (switched off because the texts were bad must hide them too), no DB access (no `db_feedback.sqlite` is created).
+- **Feature off:** only the notice, no old feedback (switched off because the texts were bad must hide them too), no DB access (no `db_ai_feedback.sqlite` is created).
 - **No feedback yet:** what it does and that only the levels, no name and no answers, go to the AI; then the button. **Not possible now** (no data, cooldown, daily limit): the reason instead of the button. **Running:** a disabled "Wird erstellt …" button, the old feedback dimmed (`.is-running`) or shimmer lines.
 - **The model's text is escaped plain text**, never `render_md()`/HTML: a model can't inject markup. Titles and links come from the source list; a removed source reads "nicht mehr verfügbar". A click on a title is logged (`ai_log_link_click()`, only for the student's own feedback and an existing position, since the ids come from the browser).
 - **"Aufgaben dazu üben"** under each recommendation (`ai_practice`): a practice queue of up to `AI_PRACTICE_ITEMS` (10) items of that recommendation's area (`area_practice_items()`: not answered yet first, then open mistakes past their time-out, then the rest; random within each group, shuffled at the end), started via the `practice_items` callback (`dashboard_queue = "ai_feedback"`), back to the dashboard when done. The area is looked up from the stored feedback, not taken from the browser. Closes the loop the feedback suggests: material, practice, new estimate, new feedback.
@@ -646,7 +646,9 @@ One table per user, named by `id_user`. Each row is one learning area's estimate
 | `n_items` | integer | Number of items (latest-attempt-deduped) feeding that area's estimate |
 | `n_provisional` | integer | How many of those had only a preliminary difficulty (`irt_provisional`). Added later like `se`: older rows read as NA and the sentence then just leaves it out |
 
-### `db_feedback.sqlite` — AI feedback (read-write at runtime)
+### `db_ai_feedback.sqlite` — AI feedback (read-write at runtime)
+
+Called `db_feedback.sqlite` until Dec 2026, renamed when the item reports got their own database (`db_item_feedback.sqlite`); the server never had the old name.
 
 Shared tables with an `id_user` column (not one table per user), created on first use (`AI_DB_SCHEMA`, `ai_db()`):
 
@@ -799,12 +801,12 @@ The admin's ShinyProxy config is unchanged from the old app (image `shinytiger`,
 - `db_ability.sqlite`: must exist (even as an empty file) in case single files are bind-mounted
 - `img_item/`: the item images (every image `db_item.sqlite` refers to). This relies on the whole folder being mounted, not single files; very likely already the case (the old app's SQLite writes needed a writable folder), still to confirm with the admin
 - `reg_code.txt`: the semester code (first non-empty line). `read_secret()` (`R/utils.R`) prefers the env var **`TIGER_REG_CODE`** if ShinyProxy's `container-env` sets it, else reads this file on every registration attempt, so it can be changed by SFTP without the admin or a rebuild. Never under `www/` (served to browsers), never in the image. The LLM API key uses the same helper (`TIGER_LLM_KEY`, else `llm_key.txt`); preferred on the server as `container-env`, so it isn't on the data volume or in its backups.
-- `ai_config.json`, `ai_system_prompt.txt`, `ai_lookup.csv` (AI feedback, optional: without the config the feature is off; `db_feedback.sqlite` is created by the app). See `deploy/DEPLOYMENT.md`, step 2
+- `ai_config.json`, `ai_system_prompt.txt`, `ai_lookup.csv` (AI feedback, optional: without the config the feature is off; `db_ai_feedback.sqlite` is created by the app). See `deploy/DEPLOYMENT.md`, step 2
 - `db_item_feedback.sqlite` (item problem reports) is created by the app too; don't upload one, the deploy check warns
 
 The folder itself must be writable for uid 1002, not just the files: SQLite (WAL mode) writes `-wal`/`-shm` files next to the databases.
 
-**Before uploading, check the folder:** `rv run dev/check_deploy_dbs.R <folder>` (read-only; default `../db`): files present, item DB in the current format, no dev sample items (90001–90004), every item image (stimulus and answer options) present in `img_item/`, accounts count, the inputs the pool was built from (`build_info`, written by `tigertools::build_release()`), and the AI feedback: `ai_config.json` readable with models, `ai_system_prompt.txt` present and mentioning what the code relies on, no unknown keys (catches renamed ones like `cooldown_hours`), cooldown not 0 (the local testing value), `ai_lookup.csv` valid (`ai_lookup_problems()`), where the key comes from, and a note if `db_feedback.sqlite` is in the folder (the app creates it; don't upload one over the server's). Without `ai_config.json` only a note (feature off). Exits non-zero on problems. `--items-only` checks just `db_item.sqlite` and `img_item/`, for a freshly built release folder without user/credentials DBs.
+**Before uploading, check the folder:** `rv run dev/check_deploy_dbs.R <folder>` (read-only; default `../db`): files present, item DB in the current format, no dev sample items (90001–90004), every item image (stimulus and answer options) present in `img_item/`, accounts count, the inputs the pool was built from (`build_info`, written by `tigertools::build_release()`), and the AI feedback: `ai_config.json` readable with models, `ai_system_prompt.txt` present and mentioning what the code relies on, no unknown keys (catches renamed ones like `cooldown_hours`), cooldown not 0 (the local testing value), `ai_lookup.csv` valid (`ai_lookup_problems()`), where the key comes from, and a note if `db_ai_feedback.sqlite` is in the folder (the app creates it; don't upload one over the server's). Without `ai_config.json` only a note (feature off). Exits non-zero on problems. `--items-only` checks just `db_item.sqlite` and `img_item/`, for a freshly built release folder without user/credentials DBs.
 
 **Old user tables** (2023/24, 372 tables) have no `skipped` column; the old app never stored skips (option 6, the skip option, was never chosen in 33,787 answers). `db_get_userdata()` adds `skipped = 0` for them. Without it, the dashboard's skip filter matched nothing and old students saw no answers at all.
 

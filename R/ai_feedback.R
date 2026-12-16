@@ -6,7 +6,7 @@
 #   1. Config, key, source list (all in the DB folder, read on every request)
 #   2. Learning status, focus topics, preselected sources
 #   3. Prompt and response schema
-#   4. db_feedback.sqlite: schema, call log, saving, loading
+#   4. db_ai_feedback.sqlite: schema, call log, saving, loading
 #   5. May the student ask for feedback now? (ai_feedback_status())
 #   6. Calling the model (asynchronously, so the session isn't blocked)
 #   7. Validating the answer
@@ -260,7 +260,7 @@ ai_schema <- function(focus, resources) {
   )
 }
 
-# ── 4. db_feedback.sqlite ─────────────────────────────────────────────────────
+# ── 4. db_ai_feedback.sqlite ──────────────────────────────────────────────────
 
 # Shared tables (one row per feedback/call/rating, with an id_user column),
 # not one table per user like db_user.sqlite. Created on first use.
@@ -328,7 +328,7 @@ AI_DB_SCHEMA <- c(
   )"
 )
 
-ai_db <- function(fn, path = DB_FEEDBACK()) {
+ai_db <- function(fn, path = DB_AI_FEEDBACK()) {
   db_with(path, function(con) {
     for (sql in AI_DB_SCHEMA) DBI::dbExecute(con, sql)
     fn(con)

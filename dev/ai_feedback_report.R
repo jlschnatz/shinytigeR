@@ -1,4 +1,4 @@
-# Report on the AI feedback (db_feedback.sqlite): how it's used, how it's
+# Report on the AI feedback (db_ai_feedback.sqlite): how it's used, how it's
 # rated, per model and prompt version, the API's errors and speed, and which
 # sources get clicked or reported. Read-only.
 #
@@ -23,9 +23,9 @@ dir <- normalizePath(dir, mustWork = TRUE)
 suppressMessages(suppressWarnings(pkgload::load_all(quiet = TRUE)))
 options(width = 200) # tables on one line
 
-path <- file.path(dir, "db_feedback.sqlite")
+path <- file.path(dir, "db_ai_feedback.sqlite")
 if (!file.exists(path)) {
-  cat("No db_feedback.sqlite in", dir, "(no feedback created yet)\n")
+  cat("No db_ai_feedback.sqlite in", dir, "(no feedback created yet)\n")
   quit(status = 0L)
 }
 con <- DBI::dbConnect(RSQLite::SQLite(), path, flags = RSQLite::SQLITE_RO)

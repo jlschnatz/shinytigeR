@@ -209,8 +209,8 @@ if (!items_only) {
       }
     }
   }
-  if (file.exists(file.path(dir, "db_feedback.sqlite"))) {
-    warn("db_feedback.sqlite in this folder: don't upload it over the server's (the app creates it)")
+  if (file.exists(file.path(dir, "db_ai_feedback.sqlite"))) {
+    warn("db_ai_feedback.sqlite in this folder: don't upload it over the server's (the app creates it)")
   }
   if (file.exists(file.path(dir, "db_item_feedback.sqlite"))) {
     warn("db_item_feedback.sqlite in this folder: don't upload it over the server's (the app creates it)")
