@@ -130,7 +130,8 @@ faq_entries <- function(contact = CONTACT_EMAIL, provisional = NULL) {
       topic = "Fortschritt",
       q = "Warum ändert sich meine Einschätzung nicht nach jeder Aufgabe?",
       a = paste(
-        "Die Einschätzung wird höchstens einmal pro Sitzung neu berechnet: beim Anmelden oder über **Fähigkeitsverlauf aktualisieren**.",
+        "Die Einschätzung wird höchstens einmal pro Sitzung neu berechnet: beim Anmelden, über **Lernstand aktualisieren** (oben bei „Dein Lernstand“)",
+        "oder wenn du ein **Persönliches Feedback** erstellst, das dafür zuerst deine neuen Antworten einbezieht.",
         "Dein Lernstand ändert sich nicht von Aufgabe zu Aufgabe, und so springt die Einschätzung nicht bei jeder einzelnen Antwort hin und her."
       )
     ),
@@ -149,6 +150,37 @@ faq_entries <- function(contact = CONTACT_EMAIL, provisional = NULL) {
         "Unter **Fortschritt** zeigt dir **Fehler nochmal üben**, wie viele Aufgaben du zuletzt falsch beantwortet hast.",
         "Bis zu 10 davon kannst du dort nochmal üben, frühestens ab dem Tag nach deiner letzten Antwort:",
         "Mit etwas Abstand bleibt die Lösung besser hängen, als wenn du dieselbe Aufgabe gleich noch einmal machst."
+      )
+    ),
+    # The AI feedback (R/ai_feedback.R, R/ai_feedback_card.R). Keep the data
+    # answers in sync with the privacy page (R/legal.R).
+    list(
+      topic = "Fortschritt",
+      q = "Was ist das „Persönliche Feedback“?",
+      a = paste(
+        "Unter **Fortschritt** kannst du dir eine kurze Rückmeldung zu deinem Lernstand schreiben lassen:",
+        "was schon gut läuft, wo du ansetzen kannst, und zu bis zu drei deiner schwächeren Themenbereiche je ein passendes Lernmaterial.",
+        "Geschrieben wird sie von einer **KI** (einem Sprachmodell). Deshalb ist sie als „KI-generiert“ gekennzeichnet,",
+        "und darunter steht, welches Modell sie erstellt hat.",
+        "\n\nDie Materialien wählt die KI nur aus einer von uns zusammengestellten Liste, Titel und Links kommen aus dieser Liste.",
+        "Trotzdem kann sie sich irren, etwa ein Material ungenau beschreiben.",
+        "Das Feedback ist keine Bewertung und fließt in keine Note ein.",
+        "\n\nEin neues Feedback kannst du nach einer Wartezeit erstellen, wann genau, steht unter dem Feedback.",
+        "Am meisten bringt es, wenn du vorher weitergeübt und deinen Lernstand aktualisiert hast.",
+        "\n\nUnter dem Feedback kannst du angeben, ob es dir geholfen hat, und warum (nicht),",
+        "und über **Problem melden** ein einzelnes Material melden, etwa wenn ein Link nicht funktioniert.",
+        "Das hilft uns, das Feedback und die Materialliste zu verbessern."
+      )
+    ),
+    list(
+      topic = "Fortschritt",
+      q = "Warum empfiehlt das Persönliche Feedback etwas anderes als „Zum Nacharbeiten“?",
+      a = paste(
+        "**Zum Nacharbeiten** nennt für deinen schwächsten Themenbereich die prüfungsrelevanten Abschnitte im Lehrbuch und die passenden pandaR-Artikel.",
+        "Das **Persönliche Feedback** ergänzt das um andere Zugänge, etwa Videos, interaktive Visualisierungen oder Übungen,",
+        "und berücksichtigt bis zu drei schwächere Bereiche.",
+        "Wo du anfangen solltest, kann es dabei anders gewichten,",
+        "zum Beispiel ein früheres Thema vorziehen, auf dem spätere aufbauen."
       )
     ),
     # ── Konto und Daten ───────────────────────────────────────────────────────
@@ -174,8 +206,23 @@ faq_entries <- function(contact = CONTACT_EMAIL, provisional = NULL) {
         "tigeR speichert keine Namen, E-Mail-Adressen oder Matrikelnummern. Gespeichert werden nur:",
         "\n\n- dein selbst gewählter **Benutzername** und dein Passwort (nur in unlesbarer Form, auch wir können es nicht lesen),",
         "\n- zu jeder Antwort: welche Aufgabe, wann, welche Antwort du gewählt oder eingegeben hast, ob sie richtig war, und eine zufällige Kennung der Sitzung,",
-        "\n- deine berechneten Einschätzungen pro Themenbereich.",
+        "\n- deine berechneten Einschätzungen pro Themenbereich,",
+        "\n- wenn du das **Persönliche Feedback** nutzt: das erstellte Feedback und was dafür an die KI geschickt wurde,",
+        "deine Bewertung des Feedbacks mit den gewählten Gründen und deinem Kommentar, deine Meldungen zu einzelnen Materialien",
+        "und welche empfohlenen Materialien du geöffnet hast,",
+        "\n- wenn du ein **Problem mit einer Aufgabe meldest**: die Aufgabe, die gewählten Gründe, dein Kommentar und ob deine Antwort richtig war.",
         "\n\nWähl deshalb am besten einen Benutzernamen, der dich nicht erkennbar macht, also nicht deinen Namen."
+      )
+    ),
+    list(
+      topic = "Konto und Daten",
+      q = "Was bekommt die KI beim Persönlichen Feedback von mir?",
+      a = paste(
+        "Nur deine Einstufung pro Themenbereich, also die Stufe (zum Beispiel „Solide“) und wie sicher sie ist,",
+        "dazu die Liste der Materialien, aus denen sie auswählen darf.",
+        "**Nicht** übermittelt werden dein Benutzername, deine einzelnen Antworten und deine Kommentare.",
+        "Die Anfrage läuft über die KI-Schnittstelle der Goethe-Universität,",
+        "und es wird nur etwas geschickt, wenn du selbst auf **Feedback erstellen** klickst."
       )
     ),
     # ── Hilfe ─────────────────────────────────────────────────────────────────
@@ -183,7 +230,11 @@ faq_entries <- function(contact = CONTACT_EMAIL, provisional = NULL) {
       topic = "Hilfe",
       q = "Ich habe einen Fehler in einer Aufgabe gefunden. Was kann ich machen?",
       a = sprintf(
-        "Notiere dir die **ID** der Aufgabe (sie steht über der Aufgabe, ein Klick kopiert sie) und schreib uns kurz, was dir aufgefallen ist, an %s.",
+        paste(
+          "Nachdem du eine Aufgabe geprüft oder übersprungen hast, kannst du unten neben **Neue Auswahl** auf **Problem melden** klicken,",
+          "ankreuzen, was nicht stimmt, und kurz beschreiben, was dir aufgefallen ist. Wir sehen uns jede Meldung an.",
+          "Du kannst uns auch an %s schreiben, am besten mit der **ID** der Aufgabe (sie steht über der Aufgabe, ein Klick kopiert sie)."
+        ),
         mail
       )
     ),

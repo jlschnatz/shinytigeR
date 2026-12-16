@@ -122,6 +122,130 @@ WEAK_AREA_MIN_ITEMS <- 5L
 # a backlog). Levels 1-2 Aufbau/Basis, 3-4 Solide/Kompetent, 5-7 the rest
 WEAK_AREA_TIERS <- c(2L, 4L)
 
+# ── Problems reported on a single item (R/item_report.R) ─────────────────────
+# "Problem melden" in practice (the button right of "Neue Auswahl"), after a
+# check or a skip. Its own database, created on first use; it stores the
+# codes (names), so the German labels can change without breaking analyses.
+DB_ITEM_FEEDBACK <- function() file.path(.db_dir(), "db_item_feedback.sqlite")
+ITEM_REPORT_REASONS <- c(
+  item_error = "Die Aufgabe enthält einen Fehler",
+  solution_wrong = "Die Lösung oder das Feedback stimmt nicht",
+  unclear = "Die Aufgabe ist unverständlich formuliert",
+  display_broken = "Ein Bild oder eine Formel wird nicht richtig angezeigt"
+)
+ITEM_REPORT_MAX_CHARS <- 500L
+
+# ── AI feedback ("Persönliches Feedback", R/ai_feedback.R) ───────────────────
+# Settings that change at runtime live in the DB folder, so they can be
+# changed by SFTP without a rebuild: the config (AI_CONFIG_FILE, read on every
+# request; missing or broken = feature off), the source list (AI_LOOKUP_FILE,
+# not in the package because the repo is public) and the API key
+# (TIGER_LLM_KEY, else AI_KEY_FILE, via read_secret()).
+DB_AI_FEEDBACK <- function() file.path(.db_dir(), "db_ai_feedback.sqlite")
+AI_CONFIG_FILE <- "ai_config.json"
+AI_LOOKUP_FILE <- "ai_lookup.csv"
+AI_KEY_ENV <- "TIGER_LLM_KEY"
+AI_KEY_FILE <- "llm_key.txt"
+# The system prompt (German), also in the DB folder: it's tuned more often than
+# the code changes, and it's kept out of the public repo. Missing = feature
+# off. It must contain what the code relies on (AI_PROMPT_REQUIRED).
+AI_SYSTEM_PROMPT_FILE <- "ai_system_prompt.txt"
+# The placeholders the code fills in, the user prompt's blocks
+# (ai_user_prompt()) and the schema's fields (ai_schema()); checked by
+# ai_prompt_problems() before an upload
+AI_PROMPT_REQUIRED <- c(
+  "[[EVIDENCE_1]]", "[[EVIDENCE_2]]", "[[EVIDENCE_3]]",
+  "LERNSTAND", "FOKUSTHEMEN", "RESSOURCEN",
+  "summary", "recommendations", "topic", "resource_id"
+)
+
+# Defaults for the optional keys of AI_CONFIG_FILE
+AI_CONFIG_DEFAULTS <- list(
+  enabled = FALSE,
+  base_url = "https://litellm.s.studiumdigitale.uni-frankfurt.de/v1/",
+  models = character(0),
+  model_labels = list(),
+  model_args = list(),
+  cooldown_minutes = 240,
+  daily_limit = 1000L, # API calls per day, all users together
+  timeout_seconds = 30, # per call
+  max_tokens = 3000L, # incl. a reasoning model's thinking
+  reasoning_effort = "low" # sent to every model without an entry in model_args
+)
+
+# Recommendations are given for the first AI_FOCUS_TOPICS areas of
+# rank_weak_areas() (the "Zum Nacharbeiten" ranking), choosing from at most
+# AI_MAX_RESOURCES_PER_TOPIC sources per area
+AI_FOCUS_TOPICS <- 3L
+AI_MAX_RESOURCES_PER_TOPIC <- 10L
+
+# The certainty dots (1-3, certainty_dot_count()) as words for the model.
+# They replace [[EVIDENCE_1]] ... [[EVIDENCE_3]] in the system prompt.
+AI_EVIDENCE_WORDS <- c("niedrig", "mittel", "hoch")
+
+# Column of AI_LOOKUP_FILE that marks a source as fitting a learning area
+AI_LOOKUP_COLUMNS <- c(
+  "Deskriptivstatistik" = "descriptive",
+  "Wahrscheinlichkeit" = "probability",
+  "Grundlagen der Inferenzstatistik" = "inference",
+  "Gruppenvergleiche" = "group_comparisons",
+  "Poweranalyse" = "power_analysis",
+  "Zusammenhangsmaße" = "association",
+  "Regression" = "regression"
+)
+
+# Format rules from the system prompt, checked after the answer arrives. An
+# answer that breaks them is only used if no other model gives a clean one.
+# AI_FORBIDDEN_WORDS are word stems: they match at the start of a word.
+AI_MAX_WORDS_SUMMARY <- 120L
+AI_MAX_WORDS_RECOMMENDATION <- 40L
+AI_FORMAT_TOLERANCE <- 1.25
+AI_FORBIDDEN_WORDS <- c(
+  "Evidenz", "Kompetenzstufe", "Lernstand", "Fokusthem",
+  "Schwerpunkt", "Ressource", "Lernfunktion"
+)
+
+# Error handling. "Too many requests" (HTTP 429) is about the key, not the
+# model: wait and ask the same model again, at most AI_RATE_LIMIT_TRIES times.
+# A model that failed with one of AI_BLOCKING_ERRORS in the last
+# AI_BLOCK_MINUTES is skipped (for everyone); a bad answer ("invalid")
+# doesn't block it.
+AI_RATE_LIMIT_TRIES <- 3L
+AI_RATE_LIMIT_WAIT_S <- 5
+AI_BLOCK_MINUTES <- 10
+AI_BLOCKING_ERRORS <- c("timeout", "connection", "unavailable")
+
+# Students' rating of a feedback (db_ai_feedback.sqlite: rating,
+# rating_reason, recommendation_report). The database stores the codes
+# (names), so the German labels can change without breaking analyses. No "Sonstiges": anything
+# else goes in the comment. Broken links are reported per recommendation
+# (AI_REPORT_REASONS), not here.
+AI_REASONS_NEGATIVE <- c(
+  unclear = "Das Feedback ist nicht verständlich",
+  focus_unclear = "Die Schwerpunktsetzung ist nicht nachvollziehbar",
+  suggestions_unhelpful = "Die Vorschläge helfen mir nicht weiter",
+  demotivating = "Das Feedback ist demotivierend",
+  tone_inappropriate = "Das Feedback ist unangemessen formuliert"
+)
+# the same five, turned positive; codes differ, so one list of all codes
+# stays unambiguous (dev/ai_feedback_report.R)
+AI_REASONS_POSITIVE <- c(
+  clear = "Das Feedback ist verständlich",
+  focus_clear = "Die Schwerpunktsetzung ist nachvollziehbar",
+  suggestions_helpful = "Die Vorschläge helfen mir weiter",
+  motivating = "Das Feedback ist motivierend",
+  tone_appropriate = "Das Feedback ist angemessen formuliert"
+)
+# "Problem melden" on a single recommendation
+AI_REPORT_REASONS <- c(
+  link_broken = "Der Link funktioniert nicht",
+  materials_disliked = "Das Material gefällt mir nicht"
+)
+AI_COMMENT_MAX_CHARS <- 500L
+# "Aufgaben dazu üben" under a recommendation: a practice queue of at most
+# this many items from its learning area (area_practice_items())
+AI_PRACTICE_ITEMS <- 10L
+
 # Evidence strength thresholds (unique items per area) — fallback for saved
 # snapshots from before the standard error was stored
 EVIDENCE_HIGH     <-  8L

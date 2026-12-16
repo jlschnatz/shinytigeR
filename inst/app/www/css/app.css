@@ -43,13 +43,15 @@
 .practice-wrap .practice-stimulus-col,
 .practice-wrap .practice-answers-inner,
 .practice-wrap .practice-feedback,
-.practice-wrap .practice-actions {
+.practice-wrap .practice-actions,
+.practice-wrap .practice-report-btn {
   transition: opacity var(--anim-dur-out) ease-in;
 }
 .practice-wrap.is-leaving .practice-stimulus-col,
 .practice-wrap.is-leaving .practice-answers-inner,
 .practice-wrap.is-leaving .practice-feedback,
-.practice-wrap.is-leaving .practice-actions {
+.practice-wrap.is-leaving .practice-actions,
+.practice-wrap.is-leaving .practice-report-btn {
   opacity: 0;
 }
 .practice-wrap.is-entering .practice-stimulus-col,
@@ -70,7 +72,8 @@
   .practice-wrap .practice-stimulus-col,
   .practice-wrap .practice-answers-inner,
   .practice-wrap .practice-feedback,
-  .practice-wrap .practice-actions { transition: none; }
+  .practice-wrap .practice-actions,
+  .practice-wrap .practice-report-btn { transition: none; }
 }
 
 /* Display formulas (KaTeX, rendered in utils.R) scroll sideways on narrow
@@ -696,8 +699,36 @@ b, strong { font-weight: var(--fw-bold); }   /* Bootstrap's "bolder" computed to
 }
 /* Feedback after the check, full width below the item card */
 .practice-feedback .feedback-card { margin-top: var(--gap-card); scroll-margin: 1rem 0 calc(6rem + var(--footer-h)); }
+/* "Problem melden" (item_report.R): the form unfolds above the button row
+   (below the feedback), so the item stays on the page while typing. Scrolled
+   into view clear of the sticky button row and footer. */
+.item-report-panel {
+  margin-top: var(--gap-card);
+  padding: var(--pad-card);
+  border: 1px solid #dee2e6;
+  border-radius: 8px;
+  background: #fff;
+  max-width: 44rem;
+  scroll-margin: 1rem 0 calc(var(--actions-bar-h, 0rem) + var(--footer-h) + 1rem);
+}
+.item-report-title { margin: 0; font-size: var(--fs-label); font-weight: var(--fw-semibold); }
+.item-report-buttons { display: flex; gap: 0.5rem; margin-top: 0.25rem; }
+.item-report-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  font-size: var(--fs-secondary);
+}
+.item-report-form textarea { width: 100%; font-size: var(--fs-secondary); }
+.item-report-label { margin: 0.25rem 0 0; font-weight: var(--fw-semibold); }
+.item-report-hint { margin: 0; font-size: var(--fs-tiny); color: var(--bs-secondary-color); }
+.item-report-empty { margin: 0; color: var(--tiger-incorrect); }
+.item-report-empty:empty { display: none; }
 /* Below the card: "Neue Auswahl" left, skip / check / next right */
 .practice-actions-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; margin-top: 1rem; }
+/* "Neue Auswahl" and, after the check, "Problem melden" */
+.practice-actions-left { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .practice-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; margin-left: auto; }
 /* Sticky needs every ancestor without its own overflow (bslib cards and card
    bodies set it by default) */
@@ -1033,11 +1064,24 @@ b, strong { font-weight: var(--fw-bold); }   /* Bootstrap's "bolder" computed to
   .dashboard-comp-table thead th:first-child { display: none; }
   .dashboard-comp-table thead tr { padding-top: 0.4rem; padding-bottom: 0.4rem; }
   .dashboard-comp-table td.comp-area { grid-column: 1 / -1; }
-  /* footer: note above, button full width */
-  .comp-footer { flex-direction: column; align-items: stretch !important; }
 }
 
-/* ── Dashboard — AI feedback card (placeholder) ────────────────────────────── */
+/* "Dein Lernstand" header: the date and "Lernstand aktualisieren" (a quiet
+   secondary button; why it's disabled is the wrapper's tooltip) */
+.comp-head-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.15rem 0.6rem; }
+.comp-refresh-wrap { display: inline-flex; }
+.comp-refresh {
+  font-size: var(--fs-small);
+  font-weight: var(--fw-semibold);
+  padding: 0.1rem 0.25rem;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.comp-refresh:disabled { color: var(--bs-secondary-color); opacity: 0.6; }
+
+/* ── Dashboard — AI feedback card (R/ai_feedback_card.R) ───────────────────── */
 .ai-feedback-badge {
   font-size: var(--fs-tiny);
   font-weight: var(--fw-semibold);
@@ -1062,7 +1106,178 @@ b, strong { font-weight: var(--fw-bold); }   /* Bootstrap's "bolder" computed to
 @media (prefers-reduced-motion: reduce) {
   .ai-skel-line { animation: none; }
 }
-.ai-feedback-text p:last-child { margin-bottom: 0; }
+.ai-fb-note { font-size: var(--fs-secondary); }
+.ai-fb-summary { font-size: var(--fs-text); line-height: 1.55; }
+/* the recommendations: numbered, each topic / linked title / tip */
+.ai-fb-recs {
+  list-style: none;
+  counter-reset: ai-rec;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-inner);
+}
+.ai-fb-rec {
+  counter-increment: ai-rec;
+  position: relative;
+  padding: 0.6rem 0.75rem 0.6rem 2.6rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.5rem;
+  background: #fafbfc;
+}
+.ai-fb-rec::before {
+  content: counter(ai-rec);
+  position: absolute;
+  left: 0.75rem;
+  top: 0.6rem;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  background: var(--tiger-primary);
+  color: #fff;
+  font-size: var(--fs-tiny);
+  font-weight: var(--fw-semibold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ai-fb-topic {
+  font-size: var(--fs-tiny);
+  font-weight: var(--fw-semibold);
+  color: var(--bs-secondary-color);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.ai-fb-title { font-size: var(--fs-label); font-weight: var(--fw-semibold); }
+.ai-fb-ext { margin-left: 0.3em; vertical-align: -0.05em; }
+.ai-fb-gone { font-size: var(--fs-secondary); color: var(--bs-secondary-color); font-style: italic; }
+.ai-fb-text { font-size: var(--fs-secondary); margin: 0.25rem 0 0; line-height: 1.5; }
+/* message from the last click (e.g. the API was unavailable) */
+.ai-fb-flash {
+  margin-top: var(--gap-inner);
+  font-size: var(--fs-secondary);
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.375rem;
+  border-left: 3px solid var(--tiger-skip);
+  background: #fff8e6;
+}
+.ai-fb-flash.is-info { border-left-color: var(--tiger-primary); background: #e8f0f7; }
+/* Under a recommendation: "Aufgaben dazu üben" (the main action, blue) and
+   "Problem melden" (quiet, grey) in one row, the report's form unfolding
+   below them */
+.ai-fb-rec-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.45rem; }
+.ai-fb-practice,
+.ai-fb-report-btn {
+  font-size: var(--fs-small);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.6rem;
+}
+.ai-fb-report-btn:disabled { opacity: 0.65; }
+.ai-fb-report-panel { margin-top: 0.5rem; font-size: var(--fs-small); }
+.ai-fb-report-buttons { display: flex; gap: 0.4rem; margin-top: 0.1rem; }
+/* the rating: question with the two thumbs, then the form */
+.ai-fb-rate { margin-top: var(--gap-inner); }
+.ai-fb-rate-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.ai-fb-rate-q { font-size: var(--fs-label); font-weight: var(--fw-semibold); }
+.ai-fb-thumbs { display: flex; gap: 0.4rem; }
+.ai-fb-thumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid #d0d7de;
+  background: #fff;
+  color: var(--bs-body-color);
+}
+.ai-fb-thumb:hover { border-color: var(--tiger-primary); color: var(--tiger-primary); }
+.ai-fb-thumb.is-on {
+  border-color: var(--tiger-primary);
+  background: #e8f0f7;
+  color: var(--tiger-primary);
+}
+/* a sent rating, or one from an earlier session, is final: the chosen thumb
+   as usual, the other faded, neither clickable */
+.ai-fb-rate.is-locked .ai-fb-thumb:disabled { opacity: 1; }
+.ai-fb-rate.is-locked .ai-fb-thumb:not(.is-on) { opacity: 0.4; }
+.ai-fb-thanks { margin: 0.5rem 0 0; font-size: var(--fs-secondary); color: var(--bs-secondary-color); }
+/* the form fields of the rating and of "Problem melden" */
+.ai-fb-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  font-size: var(--fs-secondary);
+}
+.ai-fb-rate-form { margin-top: 0.6rem; }
+/* one option per row in these forms (and the item report's): the box left,
+   the text next to it, wrapping in its own column. The label is an inline
+   block (Bootstrap's reboot), so a long one dropped below the box as a whole
+   on a phone. */
+.ai-fb-form .form-check,
+.item-report-form .form-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0;
+  padding-left: 0;
+  min-height: 0;
+}
+.ai-fb-form .form-check-input,
+.item-report-form .form-check-input {
+  float: none;
+  flex-shrink: 0;
+  margin: 0.2em 0 0;
+}
+.ai-fb-form .form-check-label,
+.item-report-form .form-check-label { flex: 1 1 auto; min-width: 0; }
+.ai-fb-form textarea { width: 100%; font-size: var(--fs-secondary); }
+.ai-fb-label { margin: 0.25rem 0 0; font-weight: var(--fw-semibold); }
+.ai-fb-hint { margin: 0 0 0.2rem; font-size: var(--fs-tiny); color: var(--bs-secondary-color); }
+/* the rating form saves itself: a note, and "✓ Gespeichert" after each save */
+.ai-fb-autosave { margin: 0; font-size: var(--fs-tiny); color: var(--bs-secondary-color); }
+.ai-fb-saved { margin-left: 0.4em; color: var(--tiger-correct); font-weight: var(--fw-semibold); }
+/* note left, "Absenden" right */
+.ai-fb-form-end {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+}
+
+/* footer: who wrote it, then the button or why there's none yet */
+.ai-fb-footer { display: flex; flex-direction: column; gap: 0.5rem; }
+.ai-fb-meta, .ai-fb-wait {
+  font-size: var(--fs-small);
+  color: var(--bs-secondary-color);
+  margin: 0;
+}
+.ai-fb-btn { align-self: flex-end; display: inline-flex; align-items: center; gap: 0.4rem; }
+/* under the button: it updates the estimate first */
+.ai-fb-refresh-note { align-self: flex-end; text-align: right; }
+/* the estimate is newer than the one the feedback is based on */
+.ai-fb-changed {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tiger-primary);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+/* while a new one is written, the old feedback stays, dimmed */
+.ai-feedback-card.is-running .ai-fb { opacity: 0.55; transition: opacity var(--anim-dur); }
+@media (max-width: 575.98px) {
+  .ai-fb-btn { align-self: stretch; justify-content: center; }
+}
 
 /* ── Dashboard — top row: left column and "Zum Nacharbeiten" ──────────────── */
 /* Left: "Dein Lernstand" with the compact literature card below it; right:
@@ -1071,6 +1286,11 @@ b, strong { font-weight: var(--fw-bold); }   /* Bootstrap's "bolder" computed to
 .dash-left { display: flex; flex-direction: column; gap: var(--gap-card); }
 .dash-left > .bslib-card,
 .dash-left + div > .bslib-card { margin-bottom: 0; }
+/* Both columns end at the same line, whichever is taller: the row stretches
+   both columns to the taller one, the AI card fills its column (height:
+   100%), and on the left "Zum Nacharbeiten" takes up the rest. The AI
+   feedback's length varies, so neither side has a fixed height. */
+.dash-left > .exam-lit-card { flex-grow: 1; }
 .exam-lit-tag {
   font-size: var(--fs-tiny);
   font-weight: var(--fw-semibold);

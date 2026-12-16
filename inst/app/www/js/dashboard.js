@@ -127,3 +127,87 @@ document.addEventListener('click', function (e) {
     }, 0);
   });
 })();
+
+// AI feedback card (ai_feedback_card.R). Buttons carry data-ai-action,
+// data-input (the namespaced input id) and data-id: the rating's thumbs and
+// "Absenden", "Aufgaben dazu üben" and "Melden" under a recommendation
+// (for "Absenden" and "Melden" the form's choices and comment are read here
+// and sent in one event).
+document.addEventListener('click', function (e) {
+  var btn = e.target.closest('[data-ai-action]');
+  if (!btn || !window.Shiny) return;
+  var action = btn.getAttribute('data-ai-action');
+  var value = { id: parseInt(btn.getAttribute('data-id'), 10), t: Date.now() };
+  if (action === 'rate') {
+    value.helpful = parseInt(btn.getAttribute('data-helpful'), 10);
+  }
+  if (action === 'practice') {
+    value.pos = parseInt(btn.getAttribute('data-pos'), 10);
+  }
+  if (action === 'rate-submit') {
+    var rform = btn.closest('.ai-fb-rate-form');
+    value.reasons = Array.prototype.map.call(
+      rform.querySelectorAll('input[type=checkbox]:checked'),
+      function (el) { return el.value; }
+    );
+    var rtext = rform.querySelector('textarea');
+    value.comment = rtext ? rtext.value : '';
+  }
+  if (action === 'report-send') {
+    var form = btn.closest('.ai-fb-form');
+    value.pos = parseInt(btn.getAttribute('data-pos'), 10);
+    value.reasons = Array.prototype.map.call(
+      form.querySelectorAll('input:checked'),
+      function (el) { return el.value; }
+    );
+    var text = form.querySelector('textarea');
+    value.comment = text ? text.value : '';
+    if (value.reasons.length === 0 && !value.comment.trim()) return; // nothing to report
+  }
+  Shiny.setInputValue(btn.getAttribute('data-input'), value, { priority: 'event' });
+});
+
+// Its rating form saves itself, so nobody can forget to send it: each tick
+// at once, the comment 1 s after typing stops and when leaving the field.
+// The server doesn't re-render the card for these saves (that would wipe
+// the comment being typed). "✓ Gespeichert" shows briefly after each one.
+(function () {
+  var timer = null;
+  function saved(form) {
+    var el = form.querySelector('.ai-fb-saved');
+    if (!el) return;
+    el.textContent = '\u2713 Gespeichert';
+    clearTimeout(el._hide);
+    el._hide = setTimeout(function () { el.textContent = ''; }, 2000);
+  }
+  function send(form, kind) {
+    if (!window.Shiny) return;
+    var value = { id: parseInt(form.getAttribute('data-id'), 10), t: Date.now() };
+    if (kind === 'reasons') {
+      value.reasons = Array.prototype.map.call(
+        form.querySelectorAll('input[type=checkbox]:checked'),
+        function (el) { return el.value; }
+      );
+    } else {
+      var text = form.querySelector('textarea');
+      value.comment = text ? text.value : '';
+      if (form._sentComment === value.comment) return; // unchanged
+      form._sentComment = value.comment;
+    }
+    Shiny.setInputValue(form.getAttribute('data-' + kind + '-input'), value, { priority: 'event' });
+    saved(form);
+  }
+  document.addEventListener('change', function (e) {
+    var form = e.target.closest('.ai-fb-rate-form');
+    if (!form) return;
+    if (e.target.type === 'checkbox') send(form, 'reasons');
+    if (e.target.tagName === 'TEXTAREA') { clearTimeout(timer); send(form, 'comment'); }
+  });
+  document.addEventListener('input', function (e) {
+    var form = e.target.closest('.ai-fb-rate-form');
+    if (!form || e.target.tagName !== 'TEXTAREA') return;
+    clearTimeout(timer);
+    timer = setTimeout(function () { send(form, 'comment'); }, 1000);
+  });
+})();
+

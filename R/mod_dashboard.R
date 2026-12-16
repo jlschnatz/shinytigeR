@@ -132,6 +132,38 @@ certainty_dots <- function(theta, se, n_items, cl) {
   )
 }
 
+# "Aktualisieren" in the header of "Dein Lernstand", next to the date it
+# changes: a quiet secondary button (the main action is "Feedback erstellen",
+# which updates the estimate itself first). Why it can't be used is its
+# tooltip (on a wrapper: a disabled button gets no hover events). Still an
+# actionButton with the id refresh_ability (input$refresh_ability; the
+# server ignores its resend-0 on re-render via req(can_refresh_ability())).
+ability_refresh_button <- function(id, can_refresh, done_this_session, has_estimate) {
+  tip <- if (can_refresh) {
+    "Bezieht deine neuen Antworten in die Einschätzung ein (einmal pro Sitzung)."
+  } else if (done_this_session) {
+    "In dieser Sitzung bereits aktualisiert. Beim nächsten Login geht es wieder."
+  } else if (has_estimate) {
+    "Keine neuen Antworten seit der letzten Einschätzung."
+  } else {
+    "Noch keine Antworten für eine Einschätzung."
+  }
+  tags$span(
+    class = "comp-refresh-wrap",
+    `data-tip` = tip,
+    tabindex = if (!can_refresh) "0",
+    actionButton(
+      id,
+      "Lernstand aktualisieren",
+      icon = shiny::icon("rotate"),
+      class = "btn-sm btn-link comp-refresh",
+      # a logical: actionButton()'s own argument (Shiny >= 1.9). The string
+      # "disabled" that used to be passed here left the button enabled.
+      disabled = !can_refresh
+    )
+  )
+}
+
 # Locale-independent "24. Aug 2026" — format(..., "%b") depends on the
 # server's locale, which is not German in the Docker image.
 format_date_de <- function(date) {
@@ -141,47 +173,6 @@ format_date_de <- function(date) {
     as.integer(format(date, "%d")),
     months[as.integer(format(date, "%m"))],
     format(date, "%Y")
-  )
-}
-
-# Right-hand card next to "Dein Lernstand". `feedback` is the generated text
-# (Markdown, rendered via render_md()); NULL shows the placeholder. This is
-# the hook for the personalized LLM feedback planned in the "kiwi" project —
-# the card chrome stays, only the source of `feedback` needs wiring up.
-ai_feedback_card <- function(feedback = NULL) {
-  bslib::card(
-    height = "100%",
-    class = "ai-feedback-card",
-    bslib::card_header(
-      class = "d-flex justify-content-between align-items-center",
-      div(
-        class = "d-flex align-items-center gap-2",
-        bsicons::bs_icon("stars"),
-        tags$b("Persönliches Feedback")
-      ),
-      if (is.null(feedback)) tags$span(class = "ai-feedback-badge", "Bald verfügbar")
-    ),
-    bslib::card_body(
-      if (is.null(feedback)) {
-        tagList(
-          tags$p(
-            class = "text-muted mb-4",
-            "Hier bekommst du bald eine KI-gestützte Rückmeldung zu deinem ",
-            "Lernstand: was dir schon gut gelingt, wo es noch hakt und welche ",
-            "Aufgaben dich als Nächstes weiterbringen."
-          ),
-          div(
-            class = "ai-feedback-skeleton",
-            `aria-hidden` = "true",
-            lapply(c(92, 78, 85, 60), function(w) {
-              div(class = "ai-skel-line", style = sprintf("width:%d%%;", w))
-            })
-          )
-        )
-      } else {
-        div(class = "ai-feedback-text", HTML(render_md(feedback)))
-      }
-    )
   )
 }
 
@@ -505,7 +496,7 @@ trajectory_section <- function(hist, ns = shiny::NS(NULL), now = Sys.time()) {
         trajectory_window_switch(),
         info_tip(paste(
           "Jeder Punkt ist eine gespeicherte Schätzung deines Lernstands in diesem Themenbereich.",
-          "Eine neue entsteht höchstens einmal pro Sitzung (beim Login oder über „Fähigkeitsverlauf aktualisieren“),",
+          "Eine neue entsteht höchstens einmal pro Sitzung (beim Login, über „Lernstand aktualisieren“ oder beim Erstellen eines Persönlichen Feedbacks),",
           "und nur für Bereiche, die du seitdem geübt hast. Die farbigen Bänder sind die Kompetenzstufen."
         ))
       ),
@@ -536,8 +527,12 @@ mod_dashboard_ui <- function(id) {
 # their time-out (retry_eligible()), in random order. These answers count like
 # any other, also for the ability estimate; they're stored with
 # practice_mode = "retry".
+# `practice_items(ids)` (optional callback, server.R): "Aufgaben dazu üben"
+# under an AI recommendation, a queue of up to AI_PRACTICE_ITEMS items of
+# that recommendation's area (area_practice_items()), stored with
+# practice_mode = "ai_feedback".
 mod_dashboard_server <- function(id, data_item, credentials, write_trigger, ability_computed_this_session,
-                                 retry_items = NULL) {
+                                 retry_items = NULL, practice_items = NULL) {
   moduleServer(id, function(input, output, session) {
     observeEvent(input$retry_open, {
       ids <- retry_eligible(open_items(user_data(), data_item))$id_item
@@ -583,8 +578,12 @@ mod_dashboard_server <- function(id, data_item, credentials, write_trigger, abil
     # The latest saved estimate per learning area (latest_ability()).
     competency <- reactive(latest_ability(ability_history()))
 
-    observeEvent(input$refresh_ability, {
-      req(can_refresh_ability())
+    # The session's one on-demand update of the estimate: the button, or
+    # "Feedback erstellen" (which updates first if it can, so the feedback is
+    # based on the current answers). Both are the student's own action in
+    # this session, so both set ability_computed_this_session; the login
+    # catch-up never does (see the bug note in CLAUDE.md).
+    refresh_ability_now <- function() {
       compute_and_save_ability(
         credentials()$info$user_name,
         session$token,
@@ -592,6 +591,10 @@ mod_dashboard_server <- function(id, data_item, credentials, write_trigger, abil
       )
       ability_computed_this_session(TRUE)
       ability_version(ability_version() + 1L)
+    }
+    observeEvent(input$refresh_ability, {
+      req(can_refresh_ability())
+      refresh_ability_now()
     })
 
     output$dash_content <- renderUI({
@@ -621,18 +624,25 @@ mod_dashboard_server <- function(id, data_item, credentials, write_trigger, abil
           # literature recommendation for the weakest area; right: the AI
           # feedback, as tall as the whole left column
           div(
-            class = "col-lg-7 dash-left",
+            class = "col-lg-5 dash-left",
             bslib::card(
               class = "comp-card",
               bslib::card_header(
-                class = "d-flex justify-content-between align-items-center",
+                class = "d-flex justify-content-between align-items-center gap-2",
                 tags$b("Dein Lernstand"),
-                if (!is.null(comp)) {
-                  tags$span(
-                    class = "text-muted small",
-                    format_date_de(local_date(comp$computed_at[1]))
+                div(
+                  class = "comp-head-meta",
+                  if (!is.null(comp)) {
+                    tags$span(
+                      class = "text-muted small",
+                      format_date_de(local_date(comp$computed_at[1]))
+                    )
+                  },
+                  ability_refresh_button(
+                    session$ns("refresh_ability"), can_refresh,
+                    isTRUE(ability_computed_this_session()), !is.null(comp)
                   )
-                }
+                )
               ),
               bslib::card_body(
                 class = "p-0",
@@ -678,36 +688,15 @@ mod_dashboard_server <- function(id, data_item, credentials, write_trigger, abil
                   )
                 )
               ),
-              bslib::card_footer(
-                class = "d-flex justify-content-between align-items-center gap-2 comp-footer",
-                tags$span(
-                  class = "text-muted small",
-                  if (is.null(comp)) {
-                    "Noch keine Fähigkeitsschätzung vorhanden."
-                  } else if (can_refresh) {
-                    NULL
-                  } else if (isTRUE(ability_computed_this_session())) {
-                    "In dieser Sitzung bereits aktualisiert."
-                  } else {
-                    "Keine neuen Daten seit der letzten Schätzung."
-                  }
-                ),
-                actionButton(
-                  session$ns("refresh_ability"),
-                  "Fähigkeitsverlauf aktualisieren",
-                  icon = shiny::icon("rotate"),
-                  class = "btn-sm btn-outline-primary",
-                  disabled = if (!can_refresh) "disabled" else NULL
-                )
-              )
             ),
             exam_literature_card(comp)
           ),
 
-          # AI feedback (placeholder until the "kiwi" LLM feedback lands)
+          # AI feedback (R/ai_feedback_card.R): its own output, so it isn't
+          # rebuilt with dash_content after every answer
           div(
-            class = "col-lg-5",
-            ai_feedback_card(feedback = NULL)
+            class = "col-lg-7",
+            uiOutput(session$ns("ai_feedback"), class = "h-100")
           )
         ),
 
@@ -739,5 +728,200 @@ mod_dashboard_server <- function(id, data_item, credentials, write_trigger, abil
     # dash_content re-renders after every answer (building the 7 specs takes
     # ~0.1 s)
     trajectory_ui <- reactive(trajectory_section(trajectory_hist(), session$ns))
+
+    # ── AI feedback (R/ai_feedback.R, R/ai_feedback_card.R) ──────────────────
+    # Created in an ExtendedTask: ai_feedback_run() is async (a promise), so
+    # the session stays usable while the model writes. Whether a new one is
+    # possible (cooldown, daily limit, ...) is ai_feedback_status().
+    ai_user <- reactive(credentials()$info$user_name)
+    ai_version <- reactiveVal(0L) # bumped when a feedback was created
+    ai_flash <- reactiveVal(NULL) # message from the last click
+    ai_task <- ExtendedTask$new(function(req, token) ai_feedback_run(req, token))
+
+    ai_status <- reactive({
+      ai_version()
+      st <- ai_feedback_status(ai_user(), competency())
+      # once more when the cooldown ends (its notice names that time)
+      if (st$state == "cooldown") invalidateLater(st$minutes * 60 * 1000 + 1000)
+      st
+    })
+    # What the card shows of the status. A reactiveVal only invalidates when
+    # its value changes, so a re-check with the same result (e.g. after the
+    # ability refresh) doesn't re-render the card and wipe a comment being
+    # typed.
+    ai_card_status <- reactiveVal(NULL)
+    observe(ai_card_status(ai_status()[c("state", "notice")]))
+    ai_latest <- reactive({
+      ai_version()
+      ai_latest_feedback(ai_user())
+    })
+
+    # The rating of the shown feedback (R/ai_feedback.R): saved on the
+    # thumb's click, then the form opens and saves its ticks and comment as
+    # they change, until "Absenden" makes it final; "Problem melden" per
+    # recommendation. Those form saves deliberately don't bump
+    # ai_rating_version: re-rendering the card would wipe a comment being
+    # typed. So the card reads the rating fresh from the database whenever it
+    # does render (ai_rating() is a plain function, not a cached reactive).
+    ai_rating_version <- reactiveVal(0L)
+    # Feedbacks rated in this session and not sent yet: only these ratings
+    # can still change. A sent rating, or one from an earlier session, is
+    # final (a rating belongs to that one look at the feedback); the
+    # observers below refuse changes to it, whatever the browser sends.
+    ai_rated_here <- reactiveVal(integer(0))
+    ai_may_rate <- function(id) {
+      id <- as_int1(id)
+      !is.na(id) && (id %in% ai_rated_here() || is.null(ai_get_rating(ai_user(), id)))
+    }
+    ai_rating <- function() {
+      fb <- ai_latest()
+      if (is.null(fb)) NULL else ai_get_rating(ai_user(), fb$id_feedback)
+    }
+    ai_reported <- reactive({
+      ai_rating_version()
+      fb <- ai_latest()
+      if (is.null(fb)) integer(0) else ai_reported_positions(ai_user(), fb$id_feedback)
+    })
+    observeEvent(input$ai_rate, {
+      id <- as_int1(input$ai_rate$id)
+      if (!ai_may_rate(id)) {
+        return()
+      }
+      if (ai_save_rating(ai_user(), id, input$ai_rate$helpful)) {
+        ai_rated_here(union(ai_rated_here(), id))
+        ai_rating_version(ai_rating_version() + 1L)
+      }
+    })
+    # The form's ticks and comment, each saved alone (the other is kept)
+    ai_save_rating_part <- function(v, ...) {
+      if (!as_int1(v$id) %in% ai_rated_here()) {
+        return(FALSE)
+      }
+      current <- ai_get_rating(ai_user(), v$id)
+      if (!is.null(current)) ai_save_rating(ai_user(), v$id, current$helpful, ...)
+    }
+    observeEvent(input$ai_rate_reasons, {
+      ai_save_rating_part(input$ai_rate_reasons, reasons = as.character(unlist(input$ai_rate_reasons$reasons)))
+    })
+    observeEvent(input$ai_rate_comment, {
+      ai_save_rating_part(input$ai_rate_comment, comment = input$ai_rate_comment$comment)
+    })
+    # "Absenden": the click also carries the ticks and the comment (in case
+    # the comment's own save hasn't gone out yet), then the rating is final
+    observeEvent(input$ai_rate_submit, {
+      v <- input$ai_rate_submit
+      id <- as_int1(v$id)
+      if (!id %in% ai_rated_here()) {
+        return()
+      }
+      parts <- list()
+      if (!is.null(v$reasons)) parts$reasons <- as.character(unlist(v$reasons))
+      if (!is.null(v$comment)) parts$comment <- v$comment
+      do.call(ai_save_rating_part, c(list(v), parts))
+      ai_rated_here(setdiff(ai_rated_here(), id))
+      ai_rating_version(ai_rating_version() + 1L)
+    })
+    observeEvent(input$ai_report, {
+      v <- input$ai_report
+      if (ai_save_report(ai_user(), v$id, v$pos, reason = v$reasons, comment = v$comment)) {
+        ai_rating_version(ai_rating_version() + 1L)
+      }
+    })
+
+    # "Aufgaben dazu üben" under a recommendation of the shown feedback (the
+    # area comes from the database, not from the browser)
+    observeEvent(input$ai_practice, {
+      fb <- ai_latest()
+      v <- input$ai_practice
+      if (is.null(fb) || !identical(as_int1(v$id), as.integer(fb$id_feedback))) {
+        return()
+      }
+      rec <- fb$recommendations
+      area <- rec$topic[match(as_int1(v$pos), rec$position)]
+      if (is.na(area)) {
+        return()
+      }
+      ids <- area_practice_items(area, data_item, user_data())
+      if (length(ids) == 0L) {
+        ai_flash(list(type = "warning", text = "Zu diesem Thema gibt es gerade keine Aufgaben."))
+      } else if (!is.null(practice_items)) {
+        practice_items(ids)
+      }
+    })
+
+    observeEvent(input$ai_create, {
+      if (ai_task$status() == "running") {
+        return()
+      }
+      # new answers not in the estimate yet, and the session's update unused:
+      # update first, so the feedback matches the table next to it
+      if (isTRUE(can_refresh_ability())) refresh_ability_now()
+      req_ai <- ai_feedback_prepare(ai_user(), latest_ability(db_get_ability(ai_user())))
+      if (!req_ai$ok) {
+        ai_flash(list(type = "warning", text = req_ai$notice))
+        return()
+      }
+      ai_flash(NULL)
+      ai_task$invoke(req_ai, session$token)
+    })
+
+    observeEvent(ai_task$status(), {
+      status <- ai_task$status()
+      if (status == "success") {
+        res <- ai_task$result()
+        ai_flash(if (!isTRUE(res$ok)) list(type = "warning", text = res$notice))
+        ai_version(ai_version() + 1L)
+      } else if (status == "error") {
+        msg <- tryCatch({
+          ai_task$result()
+          ""
+        }, error = function(e) conditionMessage(e))
+        message("AI feedback failed: ", msg)
+        ai_flash(list(
+          type = "warning",
+          text = "Beim Erstellen ist ein Fehler aufgetreten. Bitte versuch es später noch einmal."
+        ))
+        ai_version(ai_version() + 1L)
+      }
+    }, ignoreInit = TRUE)
+
+    observeEvent(input$ai_link, {
+      ai_log_link_click(ai_user(), input$ai_link$id, input$ai_link$pos)
+    })
+
+    output$ai_feedback <- renderUI({
+      st <- ai_card_status()
+      req(st)
+      off <- st$state == "off"
+      ai_feedback_card(
+        list(
+          state = st$state,
+          notice = st$notice,
+          running = ai_task$status() == "running",
+          feedback = if (!off) ai_latest(),
+          cfg = ai_config(),
+          flash = ai_flash(),
+          rating = if (!off) {
+            ai_rating_version()
+            ai_rating()
+          },
+          rate_locked = {
+            fb <- if (!off) ai_latest()
+            !is.null(fb) && !fb$id_feedback %in% ai_rated_here()
+          },
+          # the estimate is newer than the one the feedback is based on
+          estimate_newer = {
+            fb <- if (!off) ai_latest()
+            comp <- competency()
+            !is.null(fb) && !is.null(comp) && !is.na(fb$ability_computed_at) &&
+              max(comp$computed_at, na.rm = TRUE) > fb$ability_computed_at
+          },
+          # "Feedback erstellen" will update the estimate first
+          will_refresh = isTRUE(can_refresh_ability()),
+          reported = if (!off) ai_reported()
+        ),
+        ns = session$ns
+      )
+    })
   })
 }
