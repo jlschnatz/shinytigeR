@@ -7,15 +7,17 @@ how to test it locally first, and what's still open. Hand-maintained (unlike
 ## Who does what
 
 The app runs on the university's ShinyProxy server. We only have **SFTP
-access** (no shell); the **admin builds the Docker image** on the server, and
-ShinyProxy starts one container per student session.
+access** (no shell). The **server builds the Docker image itself** once an
+empty `rebuild.txt` appears in `deploy-sd/`, and ShinyProxy starts one
+container per student session.
 
 | Step | Who |
 |---|---|
 | Build the upload folder (`rv run deploy/build.R`) | us, locally |
 | Prepare and check the DB folder | us, locally |
 | Upload both folders | us, SFTP |
-| `docker build -t shinytiger .` on the server | admin |
+| Start the build: an empty `rebuild.txt` in `deploy-sd/` | us, SFTP |
+| `docker build -t shinytiger .` on the server | the server, automatically |
 | ShinyProxy config (`application.yml`) | admin, unchanged |
 
 On the server (paths as seen via SFTP, home of the `beitner` account):
@@ -135,10 +137,12 @@ Then, in a separate local folder:
   - `ai_lookup.csv`: `Rscript dev/export_ai_lookup.R <lookup.xlsx> <folder>`
     (exports the Excel list and refuses if it has problems). The list isn't in
     the repo because the repo is public.
-  - The API key: preferably `TIGER_LLM_KEY` as `container-env`, set by the
-    admin (question 5). Only if that's not possible: `llm_key.txt` (first
-    line) in the DB folder, readable only by uid 1002, and left out of every
-    download/backup of the folder.
+  - The API key: `llm_key.txt` (the key on the first line) in the DB folder
+    (decided with the admin, Dec 2026, see question 5). Readable only by
+    uid 1002 (`-rw-------`, set after the upload, step 3), and left out of
+    every copy of the folder you download (the daily backup script only
+    fetches the databases). Changing the key: replace the file, no build or
+    restart needed, the app reads it on every request.
   - `db_ai_feedback.sqlite` is created by the app; don't upload one.
 - `db_item_feedback.sqlite` (problems students report on single items) is
   created by the app too; don't upload one. Read it with
@@ -169,20 +173,33 @@ it only notes that the feature is off.
   `shinytigeR_*.tar.gz`). Rename the old folder first (e.g. `deploy-sd.old`) to
   keep it.
 - DB folder `shinyapps/shinytigeR-DB/`: add `db_item.sqlite` (replaces the old
-  one), `db_ability.sqlite`, `reg_code.txt` and the folder `img_item/`.
+  one), `db_ability.sqlite`, `reg_code.txt` and the folder `img_item/`, and for
+  the AI feedback `ai_config.json`, `ai_system_prompt.txt`, `ai_lookup.csv`
+  and `llm_key.txt`.
+- Then set `llm_key.txt` to owner-only and check it (WinSCP: file
+  properties, permissions 0600; or `sftp`):
+  ```
+  sftp> chmod 600 llm_key.txt
+  sftp> ls -l llm_key.txt
+  -rw-------    ? 1002     1003    ...   llm_key.txt
+  ```
+  Your SFTP login is the app's user (uid 1002), so the app can still read it.
   New items later: upload `db_item.sqlite` and their images in `img_item/`,
   no new build needed.
 
-### 4. Admin builds
+### 4. Start the build
 
-In `deploy-sd/`:
+Upload an **empty `rebuild.txt` into `deploy-sd/`**, as the **last** file,
+after the build folder and the DB folder are complete (so the build doesn't
+start on a half-uploaded folder). The server then builds the image
+(`docker build -t shinytiger .` in `deploy-sd/`), **deletes `rebuild.txt`**
+once it has picked it up, and writes a **log file there while it builds**;
+refresh the folder in WinSCP to follow it, and look for errors at its end.
+For another build, upload a new empty `rebuild.txt`.
 
-```bash
-docker build -t shinytiger .
-```
-
-**Without `--no-cache`**, otherwise every build reinstalls all packages
-(still works, just takes minutes instead of seconds).
+No email to the admin needed. The packages sit in a cached Docker layer that
+is reused until `rv.lock` changes, so an app update builds in seconds; a new
+`rv.lock` takes a few minutes.
 
 ### 5. Check on the server
 
@@ -267,11 +284,10 @@ docker exec <name> sh -c 'id; echo $TZ $HOME; ls -la /opt/shinyapp'
 4. Optional: can `TIGER_REG_CODE` be set as `container-env` in ShinyProxy?
    (Otherwise `reg_code.txt` is used.)
 5. For the AI feedback: can the **running** container reach
-   `litellm.s.studiumdigitale.uni-frankfurt.de` (HTTPS)? And can the API key
-   be set as `container-env` `TIGER_LLM_KEY` in ShinyProxy? That's preferred
-   over `llm_key.txt` in the DB folder: the key then isn't on the data volume
-   or in its backups. (Changing the key then needs the admin; the app reads it
-   on every request, so new containers pick it up without a rebuild.)
+   `litellm.s.studiumdigitale.uni-frankfurt.de` (HTTPS), and where does the
+   API key go? **Answered Dec 2026:** LiteLLM is reachable; the key goes in
+   `llm_key.txt` in the DB folder, uploaded by us with `-rw-------`, no admin
+   step needed (not as `container-env`).
 6. Can the ShinyProxy template get a viewport tag in its `<head>`
    (`app.html`, or the template under `proxy.template-path`)?
    `<meta name="viewport" content="width=device-width, initial-scale=1">`.

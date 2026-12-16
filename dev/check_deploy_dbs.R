@@ -202,9 +202,9 @@ if (!items_only) {
         }
         key_file <- file.path(dir, AI_KEY_FILE)
         if (file.exists(key_file) && any(nzchar(trimws(readLines(key_file, warn = FALSE))))) {
-          warn(sprintf("API key in %s: fine, but TIGER_LLM_KEY as ShinyProxy container-env is preferred (keeps it off the data volume)", AI_KEY_FILE))
+          ok(sprintf("API key in %s (on the server: set it to -rw------- after the upload)", AI_KEY_FILE))
         } else {
-          warn(sprintf("no %s: TIGER_LLM_KEY must be set in ShinyProxy (container-env), else the feature is off", AI_KEY_FILE))
+          warn(sprintf("no %s: without the API key the AI feedback stays off (deploy/DEPLOYMENT.md, step 2)", AI_KEY_FILE))
         }
       }
     }
