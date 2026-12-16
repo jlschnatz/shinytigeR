@@ -7,4 +7,3 @@ db_item.sqlite
 .Rprofile
 docs/
 reg_code.txt
-deploy/shinytigeR_*.tar.gz

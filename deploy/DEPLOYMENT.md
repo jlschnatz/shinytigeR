@@ -36,6 +36,20 @@ shinyapps/
     └── img_item/           the item images (since Nov 2026, before: in the package)
 ```
 
+Locally, the upload folder mirrors that, outside the repo, next to it:
+
+```
+app/
+├── shinytigeR/             the repo (deploy/: build.R and this file)
+└── upload/
+    ├── deploy-sd/          → shinyapps/shinytigeR/deploy-sd/   written by rv run deploy/build.R
+    └── shinytigeR-DB/      → shinyapps/shinytigeR-DB/          prepared by hand, step 2
+```
+
+Outside the repo because `upload/shinytigeR-DB/` holds the API key, and the
+build output doesn't belong in git (until Dec 2026 `build.R` wrote into
+`deploy/`).
+
 Locally the same layout: the repo in `app/shinytigeR/`, the DB folder next to
 it in `app/db/` (`dev/run.R` sets `TIGER_DB_DIR=../db`, as the image sets
 `/opt/shinyapp`). So a local run finds its files exactly as the server does,
@@ -68,7 +82,7 @@ shouldn't need any change.
 **Tested locally** (Docker Desktop, `linux/amd64` emulated, with a copy of the
 server's data in the DB folder):
 
-- the image builds from `deploy/` alone (about 5 minutes from scratch, 15 s
+- the image builds from the build folder alone (about 5 minutes from scratch, 15 s
   after an app change);
 - the container starts as uid 1002 without a home directory, no warnings in
   the log;
@@ -111,22 +125,24 @@ server's data in the DB folder):
 rv run deploy/build.R
 ```
 
-Regenerates `deploy/Dockerfile`, `README.md` and the tarball
-`shinytigeR_<version>.tar.gz`, and copies `rv.lock` / `rproject.toml`.
-Run the test suite first.
+Writes `../upload/deploy-sd/`: the `Dockerfile`, a `README.md`, the tarball
+`shinytigeR_<version>.tar.gz`, and copies of `rv.lock` / `rproject.toml`
+(another folder: `rv run deploy/build.R <folder>`; never one inside the repo,
+it refuses). Only these files are replaced. Run the test suite first.
 
 ### 2. Prepare the DB folder (locally)
 
-First **download a backup** of the server's `shinytigeR-DB/` folder (with
-any `-wal`/`-shm` files, if present) and keep it untouched.
+First make sure there's a **fresh backup** of the server's `shinytigeR-DB/`
+(today's snapshot of the daily backup in `data/server_db/`, or download the
+folder with any `-wal`/`-shm` files) and keep it untouched.
 
-Then, in a separate local folder:
+Then put **only what goes onto the server** into `../upload/shinytigeR-DB/`:
 
-- **`db_item.sqlite`** and **`img_item/`**: the item pool that goes live and
-  its images, built with `make` in `item_database/` (`release/`, see that
-  folder's README; `make` already runs the items-only check below).
-- **`db_ability.sqlite`**: an empty file (`touch db_ability.sqlite`).
-- **`reg_code.txt`**: the semester code on the first line.
+- **`db_item.sqlite`** and **`img_item/`**, if the item pool changes: the pool
+  that goes live and its images, built with `make` in `item_database/`
+  (`release/`, see that folder's README; `make` already runs the items-only
+  check below).
+- **`reg_code.txt`**, if the semester code changes: the code on the first line.
 - **AI feedback** (optional; without `ai_config.json` the feature is simply off):
   - `ai_config.json`: from `dev/ai_config.example.json`. `"enabled": false`
     switches it off at once, without a build. Missing or unreadable file = off.
@@ -143,21 +159,23 @@ Then, in a separate local folder:
     every copy of the folder you download (the daily backup script only
     fetches the databases). Changing the key: replace the file, no build or
     restart needed, the app reads it on every request.
-  - `db_ai_feedback.sqlite` is created by the app; don't upload one.
-- `db_item_feedback.sqlite` (problems students report on single items) is
-  created by the app too; don't upload one. Read it with
-  `rv run dev/item_feedback_report.R <downloaded folder>`.
-- `db_user.sqlite` and `db_credentials.sqlite` stay **the server's** (don't
-  upload local copies over them). They need no migration: old user tables are
-  read as they are, missing columns are added on the next write.
+- **Never** `db_user.sqlite`, `db_credentials.sqlite`, `db_ability.sqlite`,
+  `db_ai_feedback.sqlite` or `db_item_feedback.sqlite`: the app writes them,
+  and on the server they hold the students' data. They need no migration: old
+  user tables are read as they are, missing columns are added on the next
+  write. (`db_item_feedback.sqlite`, the problems students report on single
+  items: read it with `rv run dev/item_feedback_report.R <downloaded folder>`.)
 
 Check the folder (read-only):
 
 ```bash
-rv run dev/check_deploy_dbs.R <folder>
+rv run dev/check_deploy_dbs.R --upload
 ```
 
-It must end with "Ready to upload". It also lists items without `irt_diff`
+(`--upload` checks `../upload/shinytigeR-DB/`: it fails if one of the
+databases above is in it, and doesn't need them. Without `--upload` it checks
+a complete DB folder, e.g. `../db` or a downloaded backup.) It must end with
+"Ready to upload". It also lists items without `irt_diff`
 (they don't count towards the ability estimate). For the AI feedback it checks
 `ai_config.json` (readable, models listed, no unknown keys such as the old
 `cooldown_hours`, and no cooldown of 0, the local testing value),
@@ -168,14 +186,14 @@ it only notes that the feature is off.
 
 ### 3. Upload (SFTP)
 
-- Build folder: replace the contents of `shinyapps/shinytigeR/deploy-sd/` with
-  `deploy/` (`Dockerfile`, `README.md`, `rv.lock`, `rproject.toml`,
-  `shinytigeR_*.tar.gz`). Rename the old folder first (e.g. `deploy-sd.old`) to
-  keep it.
-- DB folder `shinyapps/shinytigeR-DB/`: add `db_item.sqlite` (replaces the old
-  one), `db_ability.sqlite`, `reg_code.txt` and the folder `img_item/`, and for
-  the AI feedback `ai_config.json`, `ai_system_prompt.txt`, `ai_lookup.csv`
-  and `llm_key.txt`.
+- Build folder: rename the old `shinyapps/shinytigeR/deploy-sd/` first (e.g.
+  `deploy-sd.old`) to keep it, then upload `../upload/deploy-sd/` as
+  `shinyapps/shinytigeR/deploy-sd/`.
+- DB folder: copy the **contents** of `../upload/shinytigeR-DB/` into
+  `shinyapps/shinytigeR-DB/` (replacing files of the same name). **Copy, don't
+  synchronise or mirror** in WinSCP: a sync deletes files on the server that
+  aren't in the upload folder, and that's every database with the students'
+  data.
 - Then set `llm_key.txt` to owner-only and check it (WinSCP: file
   properties, permissions 0600; or `sftp`):
   ```
@@ -251,7 +269,7 @@ again.
 
 ```bash
 rv run deploy/build.R
-cd deploy && docker build --platform linux/amd64 -t shinytiger:test .
+docker build --platform linux/amd64 -t shinytiger:test ../upload/deploy-sd
 ```
 
 Prepare a test DB folder **with copies** (never the server backup itself), as

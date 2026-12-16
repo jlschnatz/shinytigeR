@@ -2,8 +2,9 @@
 # or R packages. Both are mounted at runtime (see docker-compose.yml) so
 # code edits and `rv sync` results persist on the host without rebuilding.
 #
-# This is separate from deploy/Dockerfile, which builds a production image
-# from a built tarball for ShinyProxy. Do not use this file for deployment.
+# This is separate from the production Dockerfile that deploy/build.R writes,
+# which builds a production image from a built tarball for ShinyProxy. Do not
+# use this file for deployment.
 FROM rocker/r-ver:4.6
 
 RUN apt-get update -qq && \

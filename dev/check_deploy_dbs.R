@@ -1,6 +1,7 @@
 # Checks a DB folder before it's uploaded to the server. Read-only.
 #
 #   rv run dev/check_deploy_dbs.R <folder>
+#   rv run dev/check_deploy_dbs.R --upload [folder]
 #   rv run dev/check_deploy_dbs.R --items-only <folder>
 #
 # Reports what's missing or in an old format; exits with status 1 if anything
@@ -8,6 +9,12 @@
 # options) comes from an old export: build the pool again with tigertools
 # (build_release()). (The migrations that used to fix old pools in place were
 # removed in Nov 2026, see git history.)
+#
+# --upload checks the upload folder (default ../upload/shinytigeR-DB), which
+# holds only what goes onto the server, next to its data: the databases the
+# app writes (db_user, db_credentials, db_ability, the two feedback DBs) must
+# NOT be in it, they'd overwrite the server's. db_item.sqlite (with img_item/)
+# and reg_code.txt are optional there (without them the server's stay).
 #
 # --items-only checks just db_item.sqlite and img_item/, e.g. a freshly built
 # pool in a release folder that has no user or credentials databases.
@@ -17,8 +24,15 @@
 
 args <- commandArgs(trailingOnly = TRUE)
 items_only <- "--items-only" %in% args
-args <- setdiff(args, "--items-only")
-dir <- if (length(args)) args[1] else Sys.getenv("TIGER_DB_DIR", "../db")
+upload <- "--upload" %in% args
+args <- setdiff(args, c("--items-only", "--upload"))
+dir <- if (length(args)) {
+  args[1]
+} else if (upload) {
+  "../upload/shinytigeR-DB"
+} else {
+  Sys.getenv("TIGER_DB_DIR", "../db")
+}
 dir <- normalizePath(dir, mustWork = TRUE)
 cat("Checking", dir, "\n\n")
 
@@ -36,12 +50,27 @@ with_db <- function(file, fn) {
 }
 
 # ── Files ─────────────────────────────────────────────────────────────────────
-db_files <- if (items_only) "db_item.sqlite" else c("db_item.sqlite", "db_user.sqlite", "db_credentials.sqlite", "db_ability.sqlite")
-for (f in db_files) {
-  if (file.exists(file.path(dir, f))) ok(f) else fail(paste(f, "is missing (an empty file is fine for db_user/db_ability)"))
+# the databases the app writes: on the server they hold the students' data
+server_dbs <- c("db_user.sqlite", "db_credentials.sqlite", "db_ability.sqlite", "db_ai_feedback.sqlite", "db_item_feedback.sqlite")
+if (upload) {
+  for (f in server_dbs) {
+    if (file.exists(file.path(dir, f))) fail(paste(f, "is in the upload folder: it would overwrite the server's data, remove it"))
+  }
+  if (file.exists(file.path(dir, "db_item.sqlite"))) {
+    ok("db_item.sqlite (replaces the server's item pool, upload img_item/ with it)")
+  } else {
+    warn("no db_item.sqlite: the server's item pool stays")
+  }
+} else {
+  db_files <- if (items_only) "db_item.sqlite" else c("db_item.sqlite", "db_user.sqlite", "db_credentials.sqlite", "db_ability.sqlite")
+  for (f in db_files) {
+    if (file.exists(file.path(dir, f))) ok(f) else fail(paste(f, "is missing (an empty file is fine for db_user/db_ability)"))
+  }
 }
 code_file <- file.path(dir, "reg_code.txt")
-if (!items_only) {
+if (upload && !file.exists(code_file)) {
+  warn("no reg_code.txt: the server's semester code stays")
+} else if (!items_only) {
   if (file.exists(code_file) && any(nzchar(trimws(readLines(code_file, warn = FALSE))))) {
     ok("reg_code.txt (semester code)")
   } else {
@@ -209,10 +238,10 @@ if (!items_only) {
       }
     }
   }
-  if (file.exists(file.path(dir, "db_ai_feedback.sqlite"))) {
+  if (!upload && file.exists(file.path(dir, "db_ai_feedback.sqlite"))) {
     warn("db_ai_feedback.sqlite in this folder: don't upload it over the server's (the app creates it)")
   }
-  if (file.exists(file.path(dir, "db_item_feedback.sqlite"))) {
+  if (!upload && file.exists(file.path(dir, "db_item_feedback.sqlite"))) {
     warn("db_item_feedback.sqlite in this folder: don't upload it over the server's (the app creates it)")
   }
 }
