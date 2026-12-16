@@ -166,14 +166,14 @@ heading("Sources: recommended, clicked, reported")
 src <- q("
   SELECT rec.resource_id AS id, COUNT(*) AS recommended,
          SUM(CASE WHEN lc.n > 0 THEN 1 ELSE 0 END) AS clicked,
-         SUM(COALESCE(rp.broken, 0)) AS link_broken, SUM(COALESCE(rp.unfit, 0)) AS unfit,
+         SUM(COALESCE(rp.broken, 0)) AS link_broken, SUM(COALESCE(rp.disliked, 0)) AS disliked,
          SUM(COALESCE(rp.other, 0)) AS other
   FROM recommendation rec
   LEFT JOIN (SELECT id_feedback, position, COUNT(*) AS n FROM link_click GROUP BY id_feedback, position) lc
     ON lc.id_feedback = rec.id_feedback AND lc.position = rec.position
   LEFT JOIN (SELECT id_feedback, position,
                     SUM(reason_code = 'link_broken') AS broken,
-                    SUM(reason_code = 'materials_unfit') AS unfit,
+                    SUM(reason_code = 'materials_disliked') AS disliked,
                     SUM(reason_code = 'other') AS other
              FROM recommendation_report GROUP BY id_feedback, position) rp
     ON rp.id_feedback = rec.id_feedback AND rp.position = rec.position
@@ -187,9 +187,9 @@ title <- function(id) {
 if (nrow(src) > 0) {
   src$title <- title(src$id)
   src$`click rate` <- pct(src$clicked, src$recommended)
-  reported <- src[src$link_broken + src$unfit + src$other > 0, ]
+  reported <- src[src$link_broken + src$disliked + src$other > 0, ]
   cat("  To check (reported at least once):\n")
-  show(reported[order(-reported$link_broken, -reported$unfit), c("id", "title", "recommended", "link_broken", "unfit", "other")])
+  show(reported[order(-reported$link_broken, -reported$disliked), c("id", "title", "recommended", "link_broken", "disliked", "other")])
   cat("\n  Most recommended:\n")
   show(utils::head(src[order(-src$recommended), c("id", "title", "recommended", "clicked", "click rate")], 10))
   rep_com <- q("SELECT rec.resource_id AS id, rp.reason_code, rp.comment FROM recommendation_report rp

@@ -521,11 +521,11 @@ test_that("a problem report needs a reason or a comment and replaces an earlier 
   expect_false(ai_save_report("u", id, 9, reason = "link_broken")) # no such position
   expect_false(ai_save_report("v", id, 1, reason = "link_broken")) # someone else's
   expect_true(ai_save_report("u", id, 1, reason = "link_broken"))
-  expect_true(ai_save_report("u", id, 1, reason = list("materials_unfit"), comment = "Zu schwer."))
+  expect_true(ai_save_report("u", id, 1, reason = list("materials_disliked"), comment = "Zu schwer."))
   expect_true(ai_save_report("u", id, 2, reason = "nonsense", comment = "Seite leer."))
   rep <- ai_db(function(con) DBI::dbGetQuery(con, "SELECT position, reason_code, comment FROM recommendation_report ORDER BY position"))
   expect_equal(rep$position, 1:2)
-  expect_equal(rep$reason_code, c("materials_unfit", "other"))
+  expect_equal(rep$reason_code, c("materials_disliked", "other"))
   expect_equal(rep$comment, c("Zu schwer.", "Seite leer."))
   expect_equal(sort(ai_reported_positions("u", id)), 1:2)
   expect_length(ai_reported_positions("v", id), 0L)

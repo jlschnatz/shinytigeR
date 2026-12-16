@@ -1143,11 +1143,17 @@ b, strong { font-weight: var(--fw-bold); }   /* Bootstrap's "bolder" computed to
 }
 /* "Problem melden" under a recommendation (a <details>) */
 .ai-fb-report { margin-top: 0.35rem; font-size: var(--fs-small); }
+/* an exclamation mark in front instead of the browser's open/close triangle */
 .ai-fb-report > summary {
   cursor: pointer;
   color: var(--bs-secondary-color);
   width: fit-content;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
 }
+.ai-fb-report > summary::-webkit-details-marker { display: none; }
 .ai-fb-report > summary:hover { color: var(--tiger-primary); }
 .ai-fb-report[open] > summary { margin-bottom: 0.4rem; }
 .ai-fb-reported {

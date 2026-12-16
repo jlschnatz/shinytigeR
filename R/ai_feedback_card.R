@@ -213,7 +213,7 @@ ai_report_form <- function(id_feedback, position, reported, ns = identity) {
   name <- sprintf("%s-%d-%d", ns("ai_rep"), as.integer(id_feedback), as.integer(position))
   tags$details(
     class = "ai-fb-report",
-    tags$summary("Problem melden"),
+    tags$summary(bsicons::bs_icon("exclamation-circle"), "Problem melden"),
     div(
       class = "ai-fb-form",
       lapply(seq_along(AI_REPORT_REASONS), function(k) {
@@ -224,7 +224,7 @@ ai_report_form <- function(id_feedback, position, reported, ns = identity) {
           tags$label(class = "form-check-label", `for` = id, AI_REPORT_REASONS[[k]])
         )
       }),
-      ai_comment_field(paste0(name, "-c"), NA, "Was genau? (optional)"),
+      ai_comment_field(paste0(name, "-c"), NA, "Kommentar"),
       tags$button(
         type = "button", class = "btn btn-sm btn-outline-primary",
         `data-ai-action` = "report-send", `data-input` = ns("ai_report"),

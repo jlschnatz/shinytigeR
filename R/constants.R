@@ -223,7 +223,7 @@ AI_REASONS_POSITIVE <- c(
 # "Problem melden" on a single recommendation
 AI_REPORT_REASONS <- c(
   link_broken = "Der Link funktioniert nicht",
-  materials_unfit = "Das Material passt nicht zu mir"
+  materials_disliked = "Das Material gefällt mir nicht"
 )
 AI_COMMENT_MAX_CHARS <- 500L
 # "Aufgaben dazu üben" under a recommendation: a practice queue of at most
