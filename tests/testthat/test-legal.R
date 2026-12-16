@@ -36,3 +36,11 @@ test_that("the privacy page covers the AI feedback like the FAQ", {
   stored <- s[[which(titles == "Welche Daten tigeR verarbeitet")]]$body
   expect_match(stored, "Persönliches Feedback (KI)", fixed = TRUE)
 })
+
+test_that("the privacy page lists the item reports like the FAQ", {
+  s <- legal_sections()
+  titles <- vapply(s, `[[`, character(1), "title")
+  stored <- s[[which(titles == "Welche Daten tigeR verarbeitet")]]$body
+  expect_match(stored, "Problem mit einer Aufgabe meldest", fixed = TRUE)
+  expect_match(stored, "dein Kommentar", fixed = TRUE)
+})

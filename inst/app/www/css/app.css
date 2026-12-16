@@ -43,13 +43,15 @@
 .practice-wrap .practice-stimulus-col,
 .practice-wrap .practice-answers-inner,
 .practice-wrap .practice-feedback,
-.practice-wrap .practice-actions {
+.practice-wrap .practice-actions,
+.practice-wrap .practice-report-btn {
   transition: opacity var(--anim-dur-out) ease-in;
 }
 .practice-wrap.is-leaving .practice-stimulus-col,
 .practice-wrap.is-leaving .practice-answers-inner,
 .practice-wrap.is-leaving .practice-feedback,
-.practice-wrap.is-leaving .practice-actions {
+.practice-wrap.is-leaving .practice-actions,
+.practice-wrap.is-leaving .practice-report-btn {
   opacity: 0;
 }
 .practice-wrap.is-entering .practice-stimulus-col,
@@ -70,7 +72,8 @@
   .practice-wrap .practice-stimulus-col,
   .practice-wrap .practice-answers-inner,
   .practice-wrap .practice-feedback,
-  .practice-wrap .practice-actions { transition: none; }
+  .practice-wrap .practice-actions,
+  .practice-wrap .practice-report-btn { transition: none; }
 }
 
 /* Display formulas (KaTeX, rendered in utils.R) scroll sideways on narrow
@@ -696,8 +699,36 @@ b, strong { font-weight: var(--fw-bold); }   /* Bootstrap's "bolder" computed to
 }
 /* Feedback after the check, full width below the item card */
 .practice-feedback .feedback-card { margin-top: var(--gap-card); scroll-margin: 1rem 0 calc(6rem + var(--footer-h)); }
+/* "Problem melden" (item_report.R): the form unfolds above the button row
+   (below the feedback), so the item stays on the page while typing. Scrolled
+   into view clear of the sticky button row and footer. */
+.item-report-panel {
+  margin-top: var(--gap-card);
+  padding: var(--pad-card);
+  border: 1px solid #dee2e6;
+  border-radius: 8px;
+  background: #fff;
+  max-width: 44rem;
+  scroll-margin: 1rem 0 calc(var(--actions-bar-h, 0rem) + var(--footer-h) + 1rem);
+}
+.item-report-title { margin: 0; font-size: var(--fs-label); font-weight: var(--fw-semibold); }
+.item-report-buttons { display: flex; gap: 0.5rem; margin-top: 0.25rem; }
+.item-report-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  font-size: var(--fs-secondary);
+}
+.item-report-form textarea { width: 100%; font-size: var(--fs-secondary); }
+.item-report-label { margin: 0.25rem 0 0; font-weight: var(--fw-semibold); }
+.item-report-hint { margin: 0; font-size: var(--fs-tiny); color: var(--bs-secondary-color); }
+.item-report-empty { margin: 0; color: var(--tiger-incorrect); }
+.item-report-empty:empty { display: none; }
 /* Below the card: "Neue Auswahl" left, skip / check / next right */
 .practice-actions-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; margin-top: 1rem; }
+/* "Neue Auswahl" and, after the check, "Problem melden" */
+.practice-actions-left { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .practice-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; margin-left: auto; }
 /* Sticky needs every ancestor without its own overflow (bslib cards and card
    bodies set it by default) */
@@ -1203,7 +1234,27 @@ b, strong { font-weight: var(--fw-bold); }   /* Bootstrap's "bolder" computed to
   font-size: var(--fs-secondary);
 }
 .ai-fb-rate-form { margin-top: 0.6rem; }
-.ai-fb-form .form-check { margin-bottom: 0; }
+/* one option per row in these forms (and the item report's): the box left,
+   the text next to it, wrapping in its own column. The label is an inline
+   block (Bootstrap's reboot), so a long one dropped below the box as a whole
+   on a phone. */
+.ai-fb-form .form-check,
+.item-report-form .form-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0;
+  padding-left: 0;
+  min-height: 0;
+}
+.ai-fb-form .form-check-input,
+.item-report-form .form-check-input {
+  float: none;
+  flex-shrink: 0;
+  margin: 0.2em 0 0;
+}
+.ai-fb-form .form-check-label,
+.item-report-form .form-check-label { flex: 1 1 auto; min-width: 0; }
 .ai-fb-form textarea { width: 100%; font-size: var(--fs-secondary); }
 .ai-fb-label { margin: 0.25rem 0 0; font-weight: var(--fw-semibold); }
 .ai-fb-hint { margin: 0 0 0.2rem; font-size: var(--fs-tiny); color: var(--bs-secondary-color); }

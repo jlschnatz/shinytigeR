@@ -129,6 +129,7 @@ app_v3/
 │   ├── faq.R              # FAQ entries as data: faq_entries(), FAQ_TOPICS, faq_section()
 │   ├── ai_feedback.R      # AI feedback ("Persönliches Feedback"): config, prompt, async model calls, db_feedback.sqlite
 │   ├── ai_feedback_card.R # the dashboard's "Persönliches Feedback" card (pure function of a view; server part in mod_dashboard.R)
+│   ├── item_report.R      # "Problem melden" in practice: the form, db_item_feedback.sqlite
 │   ├── exam_literature.R  # dashboard: "Zum Nacharbeiten" (exam literature for the weakest area), rank_weak_areas()
 │   ├── legal.R            # Impressum & Datenschutz page (legal_sections(), legal_page()) + the footer (app_footer())
 │   └── dashboard_details.R  # dashboard's bottom sections: "Lernstand im Detail" + "Lernverhalten" (pure helpers, no module)
@@ -139,6 +140,7 @@ app_v3/
 │   ├── export_ai_lookup.R        # AI feedback's source list: Excel -> ai_lookup.csv in the DB folder (needs readxl, plain Rscript)
 │   ├── try_ai_feedback.R         # generates AI feedback for a local user and prints it with the API calls' metadata
 │   ├── ai_feedback_report.R      # read-only report on db_feedback.sqlite: ratings per model/prompt, API errors, reasons, comments, sources to check
+│   ├── item_feedback_report.R    # read-only report on db_item_feedback.sqlite: items reported most, reasons, comments
 │   ├── ai_config.example.json    # template for ai_config.json in the DB folder
 │   ├── check_deploy_dbs.R        # read-only check of a DB folder before upload (current format? sample items? images? files present?)
 │   ├── db_item_sample.sqlite     # committed sample pool (18 items: 14 mc + 4 num)
@@ -188,6 +190,7 @@ app/
     ├── db_credentials.sqlite  # hashed passwords
     ├── reg_code.txt           # semester code (optional locally)
     ├── db_feedback.sqlite     # AI feedback: feedbacks, every API call, ratings (created on first use)
+    ├── db_item_feedback.sqlite # problems students reported on single items (created on first use)
     ├── ai_config.json         # AI feedback: on/off, models, cooldown, daily limit (optional; missing = off)
     ├── ai_system_prompt.txt   # AI feedback: the system prompt (German; not in the repo, it's public). Missing = feature off
     ├── ai_lookup.csv          # AI feedback: source list (dev/export_ai_lookup.R; not in the repo, it's public)
@@ -432,6 +435,8 @@ Each chip shows a live count (`output$count_i_j`) — total or new-only dependin
 
 **Feedback** is rendered by `mod_practice.R` itself (`output$feedback`, built by `practice_feedback_card(item, res)` for MC and numeric items alike: option feedback, `SKIP_FEEDBACK`, or the fixed "Antwort nicht erkannt" text), not by the answer modules, so the layout can place it on its own. MC shows no card for an option without feedback text, numeric always shows the header.
 
+**"Problem melden"** (`R/item_report.R`, Dec 2026): a button right of "Neue Auswahl" (`.practice-actions-left`, `.practice-report-btn`), shown after the check **or the skip** (a broken item is often the one skipped), hidden again on the next item. It **unfolds the form in the page**, above the button row below the feedback, and scrolls it into view (`item_report_form()`, `output$item_report`, rendered fresh for each attempt with `hidden`; the toggle is client-side, `data-item-report-toggle` in `www/js/practice.js`, so the button is a plain `<button>`, not an `actionButton`). Not a modal window (tried and dropped, Dec 2026): it covered the item, which students may want to refer to while typing. The form, titled "Problem mit dieser Aufgabe melden", has checkboxes for `ITEM_REPORT_REASONS` (codes stored, labels shown: item_error, solution_wrong, unclear, display_broken) and a comment ("Kommentar", max. `ITEM_REPORT_MAX_CHARS`); "Abbrechen" (folds it away) / "Melden"; "Melden" sends both in one event (`input$item_report`, a plain button with `data-item-report`, handled in `www/js/practice.js`), and with both empty shows a hint instead (`.item-report-empty`). The server takes the item and the result from its own state (`current_item()`, `state$result$category`), never from the browser, and refuses a report before the check or a second one for the same attempt (`state$reported`, reset by `finish_check()`). Then the form is gone, a notification says "Gemeldet, danke!", and the button reads "Gemeldet", disabled for that attempt. Practice only, not in `mod_inspect.R` (decided). Stored in `db_item_feedback.sqlite` with the username (decided: to look up the answer in `db_user.sqlite`), see Databases; `dev/item_feedback_report.R` lists the items reported most. FAQ ("Ich habe einen Fehler in einer Aufgabe gefunden", "Welche Daten speichert tigeR?") and the privacy page describe it; `test-faq.R`/`test-legal.R` check that. Tests: `test-item-report.R`.
+
 Two separate `renderUI` outputs, to avoid unnecessary re-renders:
 
 - **`output$item_stimulus`** — only invalidates when `current_item()` changes (i.e., when moving to a new item). Never re-renders on check.
@@ -559,7 +564,7 @@ There is no rule-based "Empfohlene nächste Schritte" card any more (`recommend_
 
 ## Databases
 
-Five SQLite files, location controlled by the `TIGER_DB_DIR` environment variable:
+Six SQLite files, location controlled by the `TIGER_DB_DIR` environment variable:
 
 ### `db_item.sqlite` — item pool (read-only at runtime)
 
@@ -658,6 +663,17 @@ Shared tables with an `id_user` column (not one table per user), created on firs
 
 All four are written by the card (rating, "Problem melden", link clicks). `dev/ai_feedback_report.R` summarises all of it (read-only, no usernames). The privacy page and the FAQ list all of this (and what goes to the API); keep them in sync with these tables.
 
+### `db_item_feedback.sqlite` — problems reported on single items (read-write at runtime)
+
+Created on first use (`ITEM_REPORT_SCHEMA`, `item_report_db()` in `R/item_report.R`), so the item pool stays read-only. Shared tables with an `id_user` column:
+
+| Table | One row per | Columns |
+|---|---|---|
+| `item_report` | report ("Problem melden" in practice) | `id_report`, `id_user`, `id_session`, `id_item`, `created_at`, `result` (how the attempt came out: `correct`/`incorrect`/`unmatched`/`skip`; the answer itself is in `db_user.sqlite`), `comment` (NA if none) |
+| `item_report_reason` | reason ticked with a report | `id_report`, `reason_code` (`ITEM_REPORT_REASONS` names). A report with only a comment has none |
+
+Summarised by `dev/item_feedback_report.R` (read-only, no usernames). The FAQ and the privacy page list what it stores.
+
 ### `db_credentials.sqlite` — authentication
 
 Table: `credentials_db` — columns `user_name` and `password_hashed` (sodium-hashed). Managed outside the app; passed to `shinyauthr::loginServer()`.
@@ -707,6 +723,7 @@ Key CSS classes to be aware of when changing layout:
 | `.numeric-answer-card` / `.numeric-answer-label` / `.numeric-answer-input` / `.numeric-answer-hint` | Numeric item's pre-check answer widget — a bordered "answer card" purpose-built for a single field, not borrowed MC list-row styling |
 | `.numeric-result-correct/incorrect/skip` | Post-check border color on the (disabled, still-visible) numeric input — numeric counterpart of `.radio-result-*`; an unmatched value gets `incorrect` (it counts as wrong) |
 | `.feedback-card` | Per-answer feedback block with colored left border and shadow |
+| `.practice-actions-left` / `.practice-report-btn` / `.item-report-panel` / `.item-report-form` / `.item-report-title` / `.item-report-label` / `.item-report-hint` / `.item-report-empty` / `.item-report-buttons` | "Problem melden" in practice: the left button group ("Neue Auswahl", "Problem melden"), the button (fades with the item's other buttons), the form unfolding above the button row (`item_report_form()`; `scroll-margin` keeps it clear of the sticky row) and its hint when nothing is filled in |
 | `.is-zoomable` / `.answer-img-wrap` / `.img-zoom-btn` / `.img-zoom` / `.img-zoom-close` | Image zoom: clickable stimulus image, answer image's magnifier button, the enlarged-image dialog |
 | `.code-block` / `.is-r` / `.is-output` / `.code-block-head` / `.code-lang` / `.code-copy-btn` / `.hl.*` | Code blocks in item texts (`format_code_blocks()`): header bar with R/Ausgabe label and copy button, highr's highlighting classes |
 | `.la-grid` / `.la-grid-behaviour` / `.la-side` / `.la-card` / `.la-card-title` / `.la-note` / `.la-info` | Dashboard bottom sections: card grids (equal-height columns in "Lernverhalten"), cards, notes, the (i) tooltip button |
@@ -783,6 +800,7 @@ The admin's ShinyProxy config is unchanged from the old app (image `shinytiger`,
 - `img_item/`: the item images (every image `db_item.sqlite` refers to). This relies on the whole folder being mounted, not single files; very likely already the case (the old app's SQLite writes needed a writable folder), still to confirm with the admin
 - `reg_code.txt`: the semester code (first non-empty line). `read_secret()` (`R/utils.R`) prefers the env var **`TIGER_REG_CODE`** if ShinyProxy's `container-env` sets it, else reads this file on every registration attempt, so it can be changed by SFTP without the admin or a rebuild. Never under `www/` (served to browsers), never in the image. The LLM API key uses the same helper (`TIGER_LLM_KEY`, else `llm_key.txt`); preferred on the server as `container-env`, so it isn't on the data volume or in its backups.
 - `ai_config.json`, `ai_system_prompt.txt`, `ai_lookup.csv` (AI feedback, optional: without the config the feature is off; `db_feedback.sqlite` is created by the app). See `deploy/DEPLOYMENT.md`, step 2
+- `db_item_feedback.sqlite` (item problem reports) is created by the app too; don't upload one, the deploy check warns
 
 The folder itself must be writable for uid 1002, not just the files: SQLite (WAL mode) writes `-wal`/`-shm` files next to the databases.
 

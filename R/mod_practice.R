@@ -52,17 +52,37 @@ mod_practice_ui <- function(id) {
     # in fewer lines and sits in the same place for every item.
     div(
       class = "practice-feedback",
-      uiOutput(ns("feedback"), class = "reveal-output")
+      uiOutput(ns("feedback"), class = "reveal-output"),
+      # the form of "Problem melden" (R/item_report.R), folded until the
+      # button opens it
+      uiOutput(ns("item_report"))
     ),
-    # ── Buttons: leave the queue left, the item's actions right ───────────────
+    # ── Buttons: leave the queue (and report a problem) left, the item's ──────
+    # actions right
     # Outside the card; from 992 px it sticks to the bottom of the screen, so
     # the buttons are reachable however long the stimulus or the options are.
     div(
       class = "practice-actions-bar",
-      actionButton(
-        ns("back"),
-        div(bsicons::bs_icon("arrow-left"), tags$span(id = ns("back_label"), "Neue Auswahl")),
-        class = "btn btn-outline-secondary"
+      div(
+        class = "practice-actions-left",
+        actionButton(
+          ns("back"),
+          div(bsicons::bs_icon("arrow-left"), tags$span(id = ns("back_label"), "Neue Auswahl")),
+          class = "btn btn-outline-secondary"
+        ),
+        # "Problem melden" (R/item_report.R): after the check or the skip,
+        # unfolds the form above this row (www/js/practice.js, no round trip,
+        # so a plain button, not an actionButton); "Gemeldet" and disabled
+        # once sent for this attempt
+        shinyjs::hidden(
+          tags$button(
+            id = ns("report"), type = "button",
+            class = "btn btn-outline-secondary practice-report-btn",
+            `data-item-report-toggle` = ns("item_report_panel"),
+            `aria-controls` = ns("item_report_panel"), `aria-expanded` = "false",
+            div(bsicons::bs_icon("exclamation-circle"), tags$span(id = ns("report_label"), "Problem melden"))
+          )
+        )
       ),
       div(
         class = "practice-actions",
@@ -186,10 +206,12 @@ mod_practice_server <- function(
     # (numeric input only, NA otherwise) — this is what the answer child
     # modules read to color their post-check view, and what the feedback card
     # (practice_feedback_card()) is built from.
+    # `reported` is TRUE once a problem with this attempt was reported.
     state <- reactiveValues(
       pos = 1L,
       checked = FALSE,
-      result = NULL
+      result = NULL,
+      reported = FALSE
     )
 
     # Reset to position 1 whenever a new queue is set
@@ -239,6 +261,40 @@ mod_practice_server <- function(
       req(card)
       # revealed in the browser (www/js/practice.js, .reveal-output)
       tagAppendAttributes(card, `data-reveal-key` = current_item()$id_item[1])
+    })
+
+    # ── "Problem melden" (R/item_report.R) ───────────────────────────────────
+    # The button shows after the check or the skip and unfolds this form
+    # (client-side). Rendered fresh for each attempt, gone once sent. The
+    # item is the current one, never an id from the browser.
+    output$item_report <- renderUI({
+      req(isTRUE(state$checked), !isTRUE(state$reported))
+      item_report_form(ns)
+    })
+    observeEvent(input$item_report, {
+      req(isTRUE(state$checked), !isTRUE(state$reported), nrow(current_item()) == 1L)
+      v <- input$item_report
+      saved <- tryCatch(
+        item_save_report(
+          credentials()$info$user_name, session$token, current_item()$id_item[1],
+          state$result$category,
+          reasons = v$reasons, comment = v$comment
+        ),
+        error = function(e) {
+          showNotification(
+            paste("Meldung konnte nicht gespeichert werden:", conditionMessage(e)),
+            type = "error", duration = 8
+          )
+          NA_integer_
+        }
+      )
+      if (!is.na(saved)) {
+        state$reported <- TRUE
+        shinyjs::runjs(sprintf("document.getElementById('%s').setAttribute('aria-expanded', 'false')", ns("report")))
+        shinyjs::html("report_label", "Gemeldet")
+        shinyjs::disable("report")
+        showNotification("Gemeldet, danke! Wir sehen uns die Aufgabe an.", type = "message", duration = 4)
+      }
     })
 
     # ── Progress bar ──────────────────────────────────────────────────────────
@@ -329,6 +385,7 @@ mod_practice_server <- function(
         state$result <- NULL
         shinyjs::disable("check")
         shinyjs::hide("next_item")
+        shinyjs::hide("report")
         shinyjs::show("check")
         shinyjs::show("skip")
       },
@@ -342,6 +399,7 @@ mod_practice_server <- function(
         state$result <- NULL
         shinyjs::disable("check")
         shinyjs::hide("next_item")
+        shinyjs::hide("report")
         shinyjs::show("check")
         shinyjs::show("skip")
       },
@@ -357,10 +415,15 @@ mod_practice_server <- function(
         typed_value = typed_value
       )
       state$checked <- TRUE
+      state$reported <- FALSE
 
       shinyjs::hide("check")
       shinyjs::hide("skip")
       shinyjs::show("next_item")
+      shinyjs::html("report_label", "Problem melden")
+      shinyjs::runjs(sprintf("document.getElementById('%s').setAttribute('aria-expanded', 'false')", ns("report")))
+      shinyjs::enable("report")
+      shinyjs::show("report")
 
       item <- as.list(current_item()[1, ])
       uid <- credentials()$info$user_name

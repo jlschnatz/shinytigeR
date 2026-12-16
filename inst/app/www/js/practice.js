@@ -1,7 +1,8 @@
 // Practice view: revealing a new item in one step, marking the MC result,
 // the item-ID badge's "Kopiert"
-// confirmation, the code blocks' copy button, the image zoom, and
-// scrolling the feedback into view after the check.
+// confirmation, the code blocks' copy button, the image zoom,
+// scrolling the feedback into view after the check, and sending a problem
+// report on the item.
 // Loaded in ui.R (app_ui()); plain browser JS, no build step.
 
 // A new practice item (stimulus, MC options, feedback; class .reveal-output,
@@ -327,3 +328,53 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   });
 })();
+
+// "Problem melden" (item_report_form() in item_report.R). The button right
+// of "Neue Auswahl" unfolds the form above the button row and folds it away
+// again, without a round trip; the item stays on the page while typing.
+// "Abbrechen" folds it too. "Melden" sends the ticked reasons and the
+// comment in one event; with both empty it shows a hint instead. The server
+// takes the item from its own state, not from here.
+(function () {
+  function toggle(btn, open) {
+    var panel = document.getElementById(btn.getAttribute('data-item-report-toggle'));
+    if (!panel) return;
+    if (open === undefined) open = panel.hidden;
+    panel.hidden = !open;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) {
+      panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      var first = panel.querySelector('input, textarea');
+      if (first) first.focus({ preventScroll: true });
+    }
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-item-report-toggle]');
+    if (t) { toggle(t); return; }
+    var close = e.target.closest('[data-item-report-close]');
+    if (close) {
+      var p = close.closest('.item-report-panel');
+      var b = p && document.querySelector('[data-item-report-toggle="' + p.id + '"]');
+      if (b) { toggle(b, false); b.focus(); }
+      return;
+    }
+    var btn = e.target.closest('[data-item-report]');
+    if (!btn || !window.Shiny) return;
+    var form = btn.closest('.item-report-form');
+    var reasons = Array.prototype.map.call(
+      form.querySelectorAll('input[type=checkbox]:checked'),
+      function (el) { return el.value; }
+    );
+    var text = form.querySelector('textarea');
+    var comment = text ? text.value : '';
+    var hint = form.querySelector('.item-report-empty');
+    if (reasons.length === 0 && !comment.trim()) {
+      if (hint) hint.textContent = 'Wähle einen Grund oder schreib kurz, was nicht stimmt.';
+      return;
+    }
+    if (hint) hint.textContent = '';
+    Shiny.setInputValue(btn.getAttribute('data-item-report'),
+      { reasons: reasons, comment: comment, t: Date.now() }, { priority: 'event' });
+  });
+})();
+

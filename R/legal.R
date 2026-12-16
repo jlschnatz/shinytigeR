@@ -45,6 +45,7 @@ legal_sections <- function(contact = CONTACT_EMAIL) {
         "\n\n- dein selbst gewählter Benutzername und dein Passwort (nur in unlesbarer Form, als Hashwert),",
         "\n- zu jeder von dir eingegebenen Antwort: Die bearbeitete Aufgabe, Zeitpunkt der Beantwortung, welche Antwort du gewählt oder eingegeben hast, ob sie richtig war, und eine zufällige Kennung der Sitzung,",
         "\n- deine berechneten Einschätzungen pro Themenbereich,",
+        "\n- wenn du ein Problem mit einer Aufgabe meldest: die Aufgabe, die gewählten Gründe, dein Kommentar, ob deine Antwort richtig war, und der Zeitpunkt,",
         "\n- wenn du das Persönliche Feedback nutzt, die im folgenden Abschnitt („Persönliches Feedback (KI)“) genannten Daten.",
         "\nDie Daten werden in einer Form gespeichert, die den Betreibern von tigeR keine Zuordnung der Benutzerkonten zu einer bestimmten Person ermöglicht. ",
         "\nDie Daten werden dauerhaft gespeichert, um dir auch bei späteren Besuchen Zugriff auf deinen bisherigen Lernstand und Lernverlauf zu ermöglichen sowie die Daten für wissenschaftliche Forschungszwecke zu nutzen. Eine automatische Löschung nach einem festen Zeitraum erfolgt derzeit nicht. "

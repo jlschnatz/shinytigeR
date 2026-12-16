@@ -209,7 +209,8 @@ faq_entries <- function(contact = CONTACT_EMAIL, provisional = NULL) {
         "\n- deine berechneten Einschätzungen pro Themenbereich,",
         "\n- wenn du das **Persönliche Feedback** nutzt: das erstellte Feedback und was dafür an die KI geschickt wurde,",
         "deine Bewertung des Feedbacks mit den gewählten Gründen und deinem Kommentar, deine Meldungen zu einzelnen Materialien",
-        "und welche empfohlenen Materialien du geöffnet hast.",
+        "und welche empfohlenen Materialien du geöffnet hast,",
+        "\n- wenn du ein **Problem mit einer Aufgabe meldest**: die Aufgabe, die gewählten Gründe, dein Kommentar und ob deine Antwort richtig war.",
         "\n\nWähl deshalb am besten einen Benutzernamen, der dich nicht erkennbar macht, also nicht deinen Namen."
       )
     ),
@@ -229,7 +230,11 @@ faq_entries <- function(contact = CONTACT_EMAIL, provisional = NULL) {
       topic = "Hilfe",
       q = "Ich habe einen Fehler in einer Aufgabe gefunden. Was kann ich machen?",
       a = sprintf(
-        "Notiere dir die **ID** der Aufgabe (sie steht über der Aufgabe, ein Klick kopiert sie) und schreib uns kurz, was dir aufgefallen ist, an %s.",
+        paste(
+          "Nachdem du eine Aufgabe geprüft oder übersprungen hast, kannst du unten neben **Neue Auswahl** auf **Problem melden** klicken,",
+          "ankreuzen, was nicht stimmt, und kurz beschreiben, was dir aufgefallen ist. Wir sehen uns jede Meldung an.",
+          "Du kannst uns auch an %s schreiben, am besten mit der **ID** der Aufgabe (sie steht über der Aufgabe, ein Klick kopiert sie)."
+        ),
         mail
       )
     ),

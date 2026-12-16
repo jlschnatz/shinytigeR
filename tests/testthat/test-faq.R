@@ -92,3 +92,14 @@ test_that("the FAQ explains the AI feedback and what the AI gets", {
   expect_match(stored, "Persönliche Feedback", fixed = TRUE)
   expect_match(stored, "Kommentar", fixed = TRUE)
 })
+
+test_that("the FAQ points to the item report and lists what it stores", {
+  entries <- faq_entries()
+  q <- vapply(entries, `[[`, character(1), "q")
+  a <- vapply(entries, `[[`, character(1), "a")
+  err <- a[q == "Ich habe einen Fehler in einer Aufgabe gefunden. Was kann ich machen?"]
+  expect_length(err, 1L)
+  expect_match(err, "**Problem melden**", fixed = TRUE)
+  stored <- a[q == "Welche Daten speichert tigeR?"]
+  expect_match(stored, "Problem mit einer Aufgabe meldest", fixed = TRUE)
+})

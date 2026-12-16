@@ -122,6 +122,19 @@ WEAK_AREA_MIN_ITEMS <- 5L
 # a backlog). Levels 1-2 Aufbau/Basis, 3-4 Solide/Kompetent, 5-7 the rest
 WEAK_AREA_TIERS <- c(2L, 4L)
 
+# ── Problems reported on a single item (R/item_report.R) ─────────────────────
+# "Problem melden" in practice (the button right of "Neue Auswahl"), after a
+# check or a skip. Its own database, created on first use; it stores the
+# codes (names), so the German labels can change without breaking analyses.
+DB_ITEM_FEEDBACK <- function() file.path(.db_dir(), "db_item_feedback.sqlite")
+ITEM_REPORT_REASONS <- c(
+  item_error = "Die Aufgabe enthält einen Fehler",
+  solution_wrong = "Die Lösung oder das Feedback stimmt nicht",
+  unclear = "Die Aufgabe ist unverständlich formuliert",
+  display_broken = "Ein Bild oder eine Formel wird nicht richtig angezeigt"
+)
+ITEM_REPORT_MAX_CHARS <- 500L
+
 # ── AI feedback ("Persönliches Feedback", R/ai_feedback.R) ───────────────────
 # Settings that change at runtime live in the DB folder, so they can be
 # changed by SFTP without a rebuild: the config (AI_CONFIG_FILE, read on every

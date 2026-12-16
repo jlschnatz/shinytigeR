@@ -30,6 +30,7 @@ shinyapps/
     ├── ai_system_prompt.txt AI feedback: the system prompt (not in the repo)
     ├── ai_lookup.csv       AI feedback: the source list (dev/export_ai_lookup.R)
     ├── db_feedback.sqlite  AI feedback: created by the app on first use
+    ├── db_item_feedback.sqlite problems reported on single items: created by the app on first use
     └── img_item/           the item images (since Nov 2026, before: in the package)
 ```
 
@@ -139,6 +140,9 @@ Then, in a separate local folder:
     line) in the DB folder, readable only by uid 1002, and left out of every
     download/backup of the folder.
   - `db_feedback.sqlite` is created by the app; don't upload one.
+- `db_item_feedback.sqlite` (problems students report on single items) is
+  created by the app too; don't upload one. Read it with
+  `rv run dev/item_feedback_report.R <downloaded folder>`.
 - `db_user.sqlite` and `db_credentials.sqlite` stay **the server's** (don't
   upload local copies over them). They need no migration: old user tables are
   read as they are, missing columns are added on the next write.
