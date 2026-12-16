@@ -1,6 +1,6 @@
 Package: shinytigeR
 Title: Training mit individuell generierten Erfolgsrückmeldungen in R
-Version: 0.0.0.9000
+Version: 1.0.0
 Authors@R: c(
     person("Jan Luca", "Schnatz", email = "janlucaschnatz@gmail.com",
            role = c("aut", "cre")),
