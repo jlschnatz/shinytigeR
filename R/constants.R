@@ -204,21 +204,24 @@ AI_BLOCKING_ERRORS <- c("timeout", "connection", "unavailable")
 
 # Students' rating of a feedback (db_feedback.sqlite: rating, rating_reason,
 # recommendation_report). The database stores the codes (names), so the
-# German labels can change without breaking analyses. Each negative reason
-# points to the part to fix: level mapping, prompt, source list, links,
-# model, tone. "other" is for the comment.
+# German labels can change without breaking analyses. No "Sonstiges": anything
+# else goes in the comment. Broken links are reported per recommendation
+# (AI_REPORT_REASONS), not here.
 AI_REASONS_NEGATIVE <- c(
-  level_mismatch = "Passt nicht zu meinem Stand",
-  too_generic = "Sagt mir nichts Neues / zu allgemein",
-  materials_unfit = "Die Materialien passen nicht zu mir",
-  link_broken = "Ein Link funktioniert nicht",
-  incorrect = "Etwas daran stimmt nicht",
-  hard_to_read = "Schwer verständlich / zu lang",
-  other = "Sonstiges"
+  unclear = "Das Feedback ist nicht verständlich",
+  focus_unclear = "Die Schwerpunktsetzung ist nicht nachvollziehbar",
+  suggestions_unhelpful = "Die Vorschläge helfen mir nicht weiter",
+  demotivating = "Das Feedback ist demotivierend",
+  tone_inappropriate = "Das Feedback ist unangemessen formuliert"
 )
+# the same five, turned positive; codes differ, so one list of all codes
+# stays unambiguous (dev/ai_feedback_report.R)
 AI_REASONS_POSITIVE <- c(
-  good_materials = "Gute Materialien",
-  clear_start = "Hat mir gezeigt, wo ich ansetzen kann"
+  clear = "Das Feedback ist verständlich",
+  focus_clear = "Die Schwerpunktsetzung ist nachvollziehbar",
+  suggestions_helpful = "Die Vorschläge helfen mir weiter",
+  motivating = "Das Feedback ist motivierend",
+  tone_appropriate = "Das Feedback ist angemessen formuliert"
 )
 # "Problem melden" on a single recommendation
 AI_REPORT_REASONS <- c(

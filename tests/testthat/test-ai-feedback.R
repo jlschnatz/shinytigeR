@@ -472,11 +472,11 @@ test_that("the thumb is saved alone, then reasons and comment; one rating per st
   expect_equal(ai_get_rating("u", id), list(helpful = 0L, reasons = character(0), comment = NA_character_))
 
   expect_true(ai_save_rating("u", id, 0L,
-    reasons = c("too_generic", "link_broken", "good_materials", "nonsense"),
+    reasons = c("unclear", "demotivating", "link_broken", "clear", "nonsense"),
     comment = "  Zu allgemein.  "
   ))
   r <- ai_get_rating("u", id)
-  expect_setequal(r$reasons, c("too_generic", "link_broken")) # only reasons for a thumbs-down
+  expect_setequal(r$reasons, c("unclear", "demotivating")) # only reasons for a thumbs-down
   expect_equal(r$comment, "Zu allgemein.")
 
   # the thumb again alone keeps reasons and comment
@@ -490,12 +490,12 @@ test_that("the thumb is saved alone, then reasons and comment; one rating per st
 
 test_that("switching the thumb clears the reasons and comment of the other one", {
   id <- local_saved_feedback()
-  ai_save_rating("u", id, 0L, reasons = "incorrect", comment = "Falsch.")
+  ai_save_rating("u", id, 0L, reasons = "unclear", comment = "Unklar.")
   expect_true(ai_save_rating("u", id, 1L))
   expect_equal(ai_get_rating("u", id), list(helpful = 1L, reasons = character(0), comment = NA_character_))
-  ai_save_rating("u", id, 1L, reasons = c("clear_start", "incorrect"), comment = "")
+  ai_save_rating("u", id, 1L, reasons = c("clear", "unclear"), comment = "")
   r <- ai_get_rating("u", id)
-  expect_equal(r$reasons, "clear_start")
+  expect_equal(r$reasons, "clear")
   expect_true(is.na(r$comment))
 })
 
