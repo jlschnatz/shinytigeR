@@ -1163,38 +1163,21 @@ b, strong { font-weight: var(--fw-bold); }   /* Bootstrap's "bolder" computed to
   background: #fff8e6;
 }
 .ai-fb-flash.is-info { border-left-color: var(--tiger-primary); background: #e8f0f7; }
-/* "Aufgaben dazu üben" under a recommendation */
-.ai-fb-practice {
-  margin-top: 0.45rem;
+/* Under a recommendation: "Aufgaben dazu üben" (the main action, blue) and
+   "Problem melden" (quiet, grey) in one row, the report's form unfolding
+   below them */
+.ai-fb-rec-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.45rem; }
+.ai-fb-practice,
+.ai-fb-report-btn {
   font-size: var(--fs-small);
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
   padding: 0.15rem 0.6rem;
 }
-/* "Problem melden" under a recommendation (a <details>) */
-.ai-fb-report { margin-top: 0.35rem; font-size: var(--fs-small); }
-/* an exclamation mark in front instead of the browser's open/close triangle */
-.ai-fb-report > summary {
-  cursor: pointer;
-  color: var(--bs-secondary-color);
-  width: fit-content;
-  list-style: none;
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-.ai-fb-report > summary::-webkit-details-marker { display: none; }
-.ai-fb-report > summary:hover { color: var(--tiger-primary); }
-.ai-fb-report[open] > summary { margin-bottom: 0.4rem; }
-.ai-fb-reported {
-  margin: 0.35rem 0 0;
-  font-size: var(--fs-small);
-  color: var(--bs-secondary-color);
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-}
+.ai-fb-report-btn:disabled { opacity: 0.65; }
+.ai-fb-report-panel { margin-top: 0.5rem; font-size: var(--fs-small); }
+.ai-fb-report-buttons { display: flex; gap: 0.4rem; margin-top: 0.1rem; }
 /* the rating: question with the two thumbs, then the form */
 .ai-fb-rate { margin-top: var(--gap-inner); }
 .ai-fb-rate-row {

@@ -75,7 +75,7 @@ item_save_report <- function(user_id, session_token, id_item, result,
 item_report_form <- function(ns) {
   prefix <- ns("item_rep")
   div(
-    id = ns("item_report_panel"), class = "item-report-panel", hidden = NA,
+    id = ns("item_report_panel"), class = "item-report-panel", `data-report-panel` = "", hidden = NA,
     div(
       class = "item-report-form",
       tags$p(class = "item-report-title", "Problem mit dieser Aufgabe melden"),
@@ -100,7 +100,7 @@ item_report_form <- function(ns) {
       tags$p(class = "item-report-empty", `aria-live` = "polite"),
       div(
         class = "item-report-buttons",
-        tags$button(type = "button", class = "btn btn-sm btn-outline-secondary", `data-item-report-close` = "", "Abbrechen"),
+        tags$button(type = "button", class = "btn btn-sm btn-outline-secondary", `data-report-close` = "", "Abbrechen"),
         tags$button(type = "button", class = "btn btn-sm btn-primary", `data-item-report` = ns("item_report"), "Melden")
       )
     )

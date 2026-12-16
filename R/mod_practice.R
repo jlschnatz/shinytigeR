@@ -78,7 +78,7 @@ mod_practice_ui <- function(id) {
           tags$button(
             id = ns("report"), type = "button",
             class = "btn btn-outline-secondary practice-report-btn",
-            `data-item-report-toggle` = ns("item_report_panel"),
+            `data-report-toggle` = ns("item_report_panel"),
             `aria-controls` = ns("item_report_panel"), `aria-expanded` = "false",
             div(bsicons::bs_icon("exclamation-circle"), tags$span(id = ns("report_label"), "Problem melden"))
           )

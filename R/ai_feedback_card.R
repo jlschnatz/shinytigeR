@@ -141,15 +141,22 @@ ai_feedback_body <- function(fb, ns = identity, reported = NULL, report = TRUE) 
             title,
             tags$p(class = "ai-fb-text", r$text),
             if (report) {
-              tags$button(
-                type = "button", class = "btn btn-sm btn-outline-primary ai-fb-practice",
-                `data-ai-action` = "practice", `data-input` = ns("ai_practice"),
-                `data-id` = as.integer(fb$id_feedback), `data-pos` = as.integer(r$position),
-                bsicons::bs_icon("pencil-square"),
-                "Aufgaben dazu üben"
+              done <- r$position %in% reported
+              tagList(
+                div(
+                  class = "ai-fb-rec-actions",
+                  tags$button(
+                    type = "button", class = "btn btn-sm btn-outline-primary ai-fb-practice",
+                    `data-ai-action` = "practice", `data-input` = ns("ai_practice"),
+                    `data-id` = as.integer(fb$id_feedback), `data-pos` = as.integer(r$position),
+                    bsicons::bs_icon("pencil-square"),
+                    "Aufgaben dazu üben"
+                  ),
+                  ai_report_button(fb$id_feedback, r$position, done, ns)
+                ),
+                if (!done) ai_report_form(fb$id_feedback, r$position, ns)
               )
-            },
-            if (report) ai_report_form(fb$id_feedback, r$position, r$position %in% reported, ns)
+            }
           )
         })
       )
@@ -203,16 +210,35 @@ ai_feedback_action <- function(view, has_feedback, ns = identity) {
     }
   )
 }
-# "Problem melden" under one recommendation: a native <details>, so opening
-# it needs no round trip. Once reported, a short thank-you instead.
-ai_report_form <- function(id_feedback, position, reported, ns = identity) {
+# "Problem melden" under one recommendation: a small grey button next to
+# "Aufgaben dazu üben" (like "Problem melden" next to "Neue Auswahl" in
+# practice) that unfolds the form below them, without a round trip
+# (data-report-toggle, www/js/practice.js). Once reported, "Gemeldet",
+# disabled.
+ai_report_panel_id <- function(id_feedback, position, ns = identity) {
+  sprintf("%s-%d-%d-panel", ns("ai_rep"), as.integer(id_feedback), as.integer(position))
+}
+ai_report_button <- function(id_feedback, position, reported, ns = identity) {
   if (reported) {
-    return(tags$p(class = "ai-fb-reported", bsicons::bs_icon("check2"), "Gemeldet, danke!"))
+    return(tags$button(
+      type = "button", class = "btn btn-sm btn-outline-secondary ai-fb-report-btn", disabled = NA,
+      bsicons::bs_icon("check2"), "Gemeldet"
+    ))
   }
+  panel <- ai_report_panel_id(id_feedback, position, ns)
+  tags$button(
+    type = "button", class = "btn btn-sm btn-outline-secondary ai-fb-report-btn",
+    `data-report-toggle` = panel, `aria-controls` = panel, `aria-expanded` = "false",
+    bsicons::bs_icon("exclamation-circle"), "Problem melden"
+  )
+}
+# The form it unfolds: one reason (AI_REPORT_REASONS) and/or a comment,
+# "Abbrechen" folds it away, "Melden" sends both (input$ai_report).
+ai_report_form <- function(id_feedback, position, ns = identity) {
   name <- sprintf("%s-%d-%d", ns("ai_rep"), as.integer(id_feedback), as.integer(position))
-  tags$details(
-    class = "ai-fb-report",
-    tags$summary(bsicons::bs_icon("exclamation-circle"), "Problem melden"),
+  div(
+    id = ai_report_panel_id(id_feedback, position, ns), class = "ai-fb-report-panel",
+    `data-report-panel` = "", hidden = NA,
     div(
       class = "ai-fb-form",
       lapply(seq_along(AI_REPORT_REASONS), function(k) {
@@ -224,11 +250,15 @@ ai_report_form <- function(id_feedback, position, reported, ns = identity) {
         )
       }),
       ai_comment_field(paste0(name, "-c"), NA, "Kommentar"),
-      tags$button(
-        type = "button", class = "btn btn-sm btn-outline-primary",
-        `data-ai-action` = "report-send", `data-input` = ns("ai_report"),
-        `data-id` = as.integer(id_feedback), `data-pos` = as.integer(position),
-        "Melden"
+      div(
+        class = "ai-fb-report-buttons",
+        tags$button(type = "button", class = "btn btn-sm btn-outline-secondary", `data-report-close` = "", "Abbrechen"),
+        tags$button(
+          type = "button", class = "btn btn-sm btn-primary",
+          `data-ai-action` = "report-send", `data-input` = ns("ai_report"),
+          `data-id` = as.integer(id_feedback), `data-pos` = as.integer(position),
+          "Melden"
+        )
       )
     )
   )

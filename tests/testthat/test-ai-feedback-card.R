@@ -148,11 +148,18 @@ test_that("each recommendation offers 'Aufgaben dazu üben', not while running",
   expect_no_match(card_html(feedback = fake_feedback(), running = TRUE), "Aufgaben dazu üben", fixed = TRUE)
 })
 
-test_that("each recommendation can be reported once", {
+test_that("each recommendation can be reported once, with a button next to Aufgaben dazu üben", {
   html <- card_html(feedback = fake_feedback(), reported = 2L)
+  # recommendation 1: the button unfolds its form (folded at first)
   expect_equal(lengths(regmatches(html, gregexpr("Problem melden", html))), 1L)
-  expect_match(html, "Gemeldet, danke!", fixed = TRUE)
+  expect_match(html, '(?s)class="ai-fb-rec-actions">.*?Aufgaben dazu üben.*?data-report-toggle="dash-ai_rep-12-1-panel"', perl = TRUE)
+  expect_match(html, '<div id="dash-ai_rep-12-1-panel" class="ai-fb-report-panel" data-report-panel="" hidden>', fixed = TRUE)
   expect_match(html, 'data-ai-action="report-send" data-input="dash-ai_report" data-id="12" data-pos="1"', fixed = TRUE)
+  expect_match(html, 'data-report-close="">Abbrechen</button>', fixed = TRUE)
+  expect_match(html, ">Kommentar</label>", fixed = TRUE)
+  # recommendation 2, reported: "Gemeldet", disabled, no form
+  expect_match(html, '(?s)<button type="button" class="btn btn-sm btn-outline-secondary ai-fb-report-btn" disabled>.*?Gemeldet', perl = TRUE)
+  expect_no_match(html, "dash-ai_rep-12-2-panel", fixed = TRUE)
   for (label in AI_REPORT_REASONS) expect_match(html, label, fixed = TRUE)
 })
 
@@ -286,7 +293,7 @@ test_that("dashboard: the thumb, each tick, the comment and Problem melden are s
 
     session$setInputs(ai_report = list(id = id, pos = 2L, reasons = list("link_broken"), comment = "", t = 6))
     expect_equal(ai_reported(), 2L)
-    expect_match(as.character(output$ai_feedback$html), "Gemeldet, danke!", fixed = TRUE)
+    expect_match(as.character(output$ai_feedback$html), "Gemeldet\\s*</button>")
   })
 })
 

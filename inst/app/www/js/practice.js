@@ -329,15 +329,18 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 })();
 
-// "Problem melden" (item_report_form() in item_report.R). The button right
-// of "Neue Auswahl" unfolds the form above the button row and folds it away
-// again, without a round trip; the item stays on the page while typing.
-// "Abbrechen" folds it too. "Melden" sends the ticked reasons and the
-// comment in one event; with both empty it shows a hint instead. The server
-// takes the item from its own state, not from here.
+// "Problem melden" buttons unfold their form and fold it away again,
+// without a round trip: in practice (item_report_form() in item_report.R,
+// the button right of "Neue Auswahl"; the item stays on the page while
+// typing) and under each AI recommendation (ai_report_form() in
+// ai_feedback_card.R). A button names its form in data-report-toggle; the
+// form carries data-report-panel, its "Abbrechen" data-report-close.
+// Practice's "Melden" sends the ticked reasons and the comment in one event
+// (with both empty it shows a hint instead; the server takes the item from
+// its own state, not from here); the AI card's is in dashboard.js.
 (function () {
   function toggle(btn, open) {
-    var panel = document.getElementById(btn.getAttribute('data-item-report-toggle'));
+    var panel = document.getElementById(btn.getAttribute('data-report-toggle'));
     if (!panel) return;
     if (open === undefined) open = panel.hidden;
     panel.hidden = !open;
@@ -349,12 +352,12 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-item-report-toggle]');
+    var t = e.target.closest('[data-report-toggle]');
     if (t) { toggle(t); return; }
-    var close = e.target.closest('[data-item-report-close]');
+    var close = e.target.closest('[data-report-close]');
     if (close) {
-      var p = close.closest('.item-report-panel');
-      var b = p && document.querySelector('[data-item-report-toggle="' + p.id + '"]');
+      var p = close.closest('[data-report-panel]');
+      var b = p && document.querySelector('[data-report-toggle="' + p.id + '"]');
       if (b) { toggle(b, false); b.focus(); }
       return;
     }

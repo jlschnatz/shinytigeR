@@ -40,7 +40,7 @@ test_that("a report needs a reason or a comment; unknown codes are dropped, the 
 test_that("the form is folded at first and lists the reasons and a comment, with Abbrechen and Melden", {
   ns <- function(x) paste0("p-", x)
   html <- as.character(item_report_form(ns))
-  expect_match(html, '<div id="p-item_report_panel" class="item-report-panel" hidden>', fixed = TRUE)
+  expect_match(html, '<div id="p-item_report_panel" class="item-report-panel" data-report-panel="" hidden>', fixed = TRUE)
   expect_match(html, "Problem mit dieser Aufgabe melden", fixed = TRUE)
   for (k in names(ITEM_REPORT_REASONS)) expect_match(html, sprintf('value="%s"', k), fixed = TRUE)
   for (label in ITEM_REPORT_REASONS) expect_match(html, label, fixed = TRUE)
@@ -49,7 +49,7 @@ test_that("the form is folded at first and lists the reasons and a comment, with
   expect_match(html, "mit deinem Benutzernamen gespeichert", fixed = TRUE)
   expect_match(html, 'data-item-report="p-item_report"', fixed = TRUE)
   expect_match(html, ">Melden</button>", fixed = TRUE)
-  expect_match(html, 'data-item-report-close="">Abbrechen</button>', fixed = TRUE)
+  expect_match(html, 'data-report-close="">Abbrechen</button>', fixed = TRUE)
   expect_match(html, "item-report-empty", fixed = TRUE) # the hint if nothing is filled in
 })
 
@@ -61,7 +61,7 @@ test_that("practice: the Problem melden button sits right of Neue Auswahl, hidde
   btn <- regmatches(left, regexpr('<button[^>]*id="p-report"[^>]*>', left))
   expect_match(btn, "shinyjs-hide", fixed = TRUE)
   # a plain button that unfolds the form in the browser, no Shiny input
-  expect_match(btn, 'data-item-report-toggle="p-item_report_panel"', fixed = TRUE)
+  expect_match(btn, 'data-report-toggle="p-item_report_panel"', fixed = TRUE)
   expect_match(btn, 'aria-expanded="false"', fixed = TRUE)
   expect_no_match(btn, "action-button", fixed = TRUE)
   expect_lt(regexpr('id="p-back"', left), regexpr('id="p-report"', left))
